@@ -6,7 +6,7 @@ import numpy as np
 from ..core.field import VisualField
 from ..core.pipeline import Pipeline
 from ..stages.color import ColorProjection
-from ..stages.gabor import gabor_bank
+from ..stages.gabor import cortical_magnification, gabor_bank
 from ..stages.movement import EyeShifts, PerLook, look_offsets
 from ..stages.mosaic import (Mosaic, all_types_at, assign_types, foveated_lattice,
                              hex_lattice, mosaic_sampling, retype_inside, square_lattice)
@@ -73,6 +73,11 @@ class EyeParams:
     # The retinal classes each cortical frequency carries (None = all); empty = all, at all.
     cortex_types: tuple[tuple[int, ...] | None, ...] = ()
     spike_patch_deg: float = 0.625  # a cortex cell fires for the real receptors in this patch
+    # Cortical magnification: the eccentricity, in degrees, at which the cortex
+    # given to a degree of field halves (`cortical_magnification`). A cortex
+    # cell then fires for real cells in proportion to the cortex at its place,
+    # with the same total as without. 0 = every cortex cell alike.
+    cortex_e2_deg: float = 0.0
     # How far the gaze strays from its mean position while the eye fixates: the
     # radius of the disc that several looks are spread over. 0 = an eye held still.
     fixation_deg: float = 0.0
@@ -288,13 +293,18 @@ def assemble(name: str, field: VisualField, params: EyeParams,
                                      density=neuron_density, gains=gains, types=types))
     # One model cell stands for several real cells, and their spikes add.
     real_cells = cells_per_neuron(params, field, mosaic, cells_per_position)
+    each = real_cells
+    if params.cortex_e2_deg and stages[-1].name == "gabor":
+        centre = (size - 1) / 2.0
+        eccentricity = field.to_deg(np.linalg.norm(stages[-1].cell_positions - centre, axis=1))
+        each = real_cells * cortical_magnification(eccentricity, params.cortex_e2_deg)
     if params.spontaneous_hz is None:
-        rate = LinearRectified(params.rest_hz * real_cells, params.contrast_gain)
+        rate = LinearRectified(params.rest_hz * each, params.contrast_gain)
     else:
         # Half the real cells are ON and half OFF, and a cell's range is twice its
         # resting rate: (real_cells / 2) * (2 * rest_hz) is the same swing.
-        rate = OnOffPair(params.rest_hz * real_cells, params.contrast_gain,
-                         params.spontaneous_hz * real_cells / 2.0)
+        rate = OnOffPair(params.rest_hz * each, params.contrast_gain,
+                         params.spontaneous_hz * each / 2.0)
     stages += [rate, PoissonSpikes(DEFAULT_WINDOW_S, params.fano)]
     return Pipeline(name, field, tuple(stages), description, citations,
                     {"params": params, "mosaic": mosaic, "cells": cells,

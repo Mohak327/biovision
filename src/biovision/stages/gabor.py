@@ -17,6 +17,19 @@ def gabor_kernel(dy: np.ndarray, dx: np.ndarray, sigma: float, wavelength: float
     return gaussian(dy, dx, sigma) * np.cos(2.0 * np.pi * along / wavelength + phase)
 
 
+def cortical_magnification(eccentricity, e2: float) -> np.ndarray:
+    """How many cortical cells serve each place, relative to the mean over the places given.
+
+    Cortical magnification, the millimetres of cortex per degree of field,
+    falls as 1 / (E + e2) (Horton & Hoyt 1991), so the cells per square
+    degree fall as its square. `eccentricity` and `e2` are in the same unit.
+    """
+    if e2 <= 0:
+        raise ValueError(f"e2 must be positive, got {e2}")
+    density = 1.0 / (np.asarray(eccentricity, dtype=float) + e2) ** 2
+    return density / np.mean(density)
+
+
 def gabor_bank(mosaic: Mosaic, size_px: int, wavelengths_px, n_orientations: int = 4,
                sigma_ratio: float = 0.4, min_spacing_px: float = 1.0,
                density: float = 1.0, gains=None, types=None,
@@ -37,6 +50,9 @@ def gabor_bank(mosaic: Mosaic, size_px: int, wavelengths_px, n_orientations: int
     because natural images have less contrast there. `types` gives, per
     wavelength, the cell types that scale has (None for all of them): an eye
     need not carry every type at its finest scales.
+
+    The stage's `cell_positions` holds where each cell is centred, in the
+    order of its output.
     """
     wavelengths_px = list(wavelengths_px)
     gains = [1.0] * len(wavelengths_px) if gains is None else list(gains)
@@ -75,18 +91,23 @@ def gabor_bank(mosaic: Mosaic, size_px: int, wavelengths_px, n_orientations: int
             for phase in (0.0, np.pi / 2.0):
                 blocks.append(build(
                     lambda dy, dx: gabor_kernel(dy, dx, sigma, wavelength, theta, phase)))
-        scales.append((head, blocks))
-    n_cells = sum(block.shape[0] for _, blocks in scales for block in blocks)
+        scales.append((head, blocks, cells.positions))
+    n_cells = sum(block.shape[0] for _, blocks, _ in scales for block in blocks)
     shapes = (len(mosaic),), (n_cells,)
-    if not any(head for head, _ in scales):
-        matrix = vstack([block for _, blocks in scales for block in blocks]).tocsr()
-        return SparseStage(name, matrix, *shapes)
+    positions = np.vstack([where for _, blocks, where in scales for _ in blocks])
+    if not any(head for head, _, _ in scales):
+        matrix = vstack([block for _, blocks, _ in scales for block in blocks]).tocsr()
+        stage = SparseStage(name, matrix, *shapes)
+        stage.cell_positions = positions
+        return stage
     # Each scale is a term that fills its own rows of the output and no others.
     terms, start = [], 0
-    for head, blocks in scales:
+    for head, blocks, _ in scales:
         rows, columns = sum(block.shape[0] for block in blocks), blocks[0].shape[1]
         padded = vstack([csr_matrix((start, columns)), *blocks,
                          csr_matrix((n_cells - start - rows, columns))]).tocsr()
         terms.append(head + [padded])
         start += rows
-    return FactoredStage(name, terms, *shapes)
+    stage = FactoredStage(name, terms, *shapes)
+    stage.cell_positions = positions
+    return stage
