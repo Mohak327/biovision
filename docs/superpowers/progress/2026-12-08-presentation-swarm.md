@@ -11,10 +11,10 @@ time measured during the swarm is inflated; PSNR and SSIM are not affected.
 
 | ID | Workstream | Roadmap phase | Status | Log |
 |---|---|---|---|---|
-| A | Foveation: receptive fields that grow with eccentricity, measured at 128 px | 7 | running | `A-foveation.md` |
+| A | Foveation: cortical magnification of the spike budget, measured at 128 px | 7 | **merged** (off by default) | `A-foveation.md` |
 | B | Divisive normalization with an iterative decoder, off by default; then complex cells if time allows | 4, then 11 | running | `B-nonlinear.md` |
 | C | Validation against psychophysics: contrast sensitivity, and bits per spike | new | running | `C-validation.md` |
-| D | Statistics: every colour sample, several seeds, three species, confidence intervals | new | running | `D-statistics.md` |
+| D | Statistics: every colour sample, several seeds, three species, confidence intervals | new | **merged** | `D-statistics.md` |
 | E | Slides and figures from A to D | new | waiting for A to D | |
 
 Not in scope for this presentation: 512 px, 256 px re-measurement,
@@ -77,6 +77,15 @@ narrow-field calibration.
   uncommitted files. No jobs running, so the machine is idle and runs are
   fast again. Report deadlines: D 14:40, A and C 14:55, B 15:10.
 
+- 2026-12-08, check 6: D and A finished and were merged into `presentation`
+  (37ad054, then A). Both agents' full suites passed with default threads
+  (A: 405 passed). One test,
+  `test_opponency::test_baselines_for_mouse_and_fly_are_unchanged`, fails
+  only when BLAS is limited to 2 threads (mouse ideal 14.755412 against
+  14.755448 pinned at 1e-9): checked by the coordinator on the merged
+  branch, it fails with 2 threads and passes with the default. A pinned
+  value that depends on the thread count, not a code fault.
+
 ## Results so far
 
 D, 128 px, 8 pictures, real neurons = 100 ms, 5 seeds; 95% bootstrap CI
@@ -86,7 +95,27 @@ over pictures.
 |---|---|---|---|---|---|
 | Mouse | 14.9 dB (13.1 to 16.9) | 16.0 dB (13.8 to 18.3) | 0.43 | 19.3 dB | 11.9 dB |
 | Fly | 14.9 dB (13.0 to 16.8) | 15.4 dB (13.5 to 17.6) | 0.39 | 19.8 dB | 11.7 dB |
-| Human | pending (34.8 dB on 1 picture) | pending (38.3) | | | |
+| Human | 36.8 dB (35.8 to 38.1), 3 seeds | 43.5 dB (40.2 to 47.9) | 0.96 | | |
+
+Human is higher than mouse and fly on 8 of 8 pictures (+21.9 and +22.0 dB,
+paired). Picture-to-picture spread is 10 to 50 times the seed spread.
+Colorwheel (synthetic) lifts the human ideal mean; without it, about 41.5 dB.
+Caveat on red: scored on green and blue alone, mouse and fly reach only
+about 19.5 dB, so a perfect red channel would add about 5 dB and leave them
+about 17 dB below the human. Red is their largest single error, but coarse,
+sparse sampling explains most of the gap.
+
+A, human, 128 px, three samples, seed 0:
+
+| Config | PSNR real | PSNR ideal | SSIM real |
+|---|---|---|---|
+| Default (spikes shared evenly) | 36.26 dB | 42.14 dB | 0.971 |
+| Cortical magnification, e2 = 0.75 deg | 33.80 dB | 42.14 dB | 0.949 |
+
+Within 3 degrees of the centre of gaze magnification gains about 7 dB (44.5
+against 37.3); the curves cross near 14 degrees and the periphery loses 2 to
+5 dB. Off by default (-2.46 dB, over the 0.5 dB rule). Ideal neurons are
+unchanged, since only the spike noise moves.
 
 The "missing red channel dominates mouse and fly" claim holds: red is the
 worst channel on 8 of 8 pictures for both, 7 to 8 dB below green and blue
