@@ -91,3 +91,50 @@ which supports the proportional fit.
 
 Resolution (transfer 10%): mouse 0.25 c/deg, fly between 0.1 and 0.2 c/deg.
 
+
+### Information per spike
+
+Three samples (astronaut, cat, coffee), seed 0, real neurons (100 ms) and
+ideal neurons (no noise). Bits about the picture's luminance, coherence bound
+(`results/presentation/C-information.csv`, per band in `C-information-bands.csv`).
+
+| Species | Bits, real (mean +- sd) | Bits, ideal | Real / ideal | Spikes per model neuron | Bits per spike | Bits per model neuron | Bits per second |
+|---|---|---|---|---|---|---|---|
+| human | 38,700 +- 2,200 | 50,600 | 0.77 | 20.7 | 0.0025 | 0.052 | 387,000 |
+| mouse | 870 +- 220 | 2,500 | 0.34 | 0.39 | 0.11 | 0.044 | 8,700 |
+| fly | 245 +- 28 | 335 | 0.73 | 333 | 0.0015 | 0.49 | 2,400 |
+
+Per sample (real neurons), bits / spikes: human 40,404 / 16.19 M, 35,616 /
+13.47 M, 40,164 / 16.19 M; mouse 1,134 / 10,492, 604 / 6,343, 864 / 6,510;
+fly 284 / 176,173, 226 / 171,888, 225 / 155,425.
+
+Where the bits are: the fly's are all below 0.1 c/deg (its sampling limit),
+the mouse's below about 0.3 c/deg, the human's spread up to the picture's
+1.07 c/deg limit.
+
+### Comparison with the literature
+
+- **Bits per spike.** Spiking neurons that encode time-varying stimuli carry
+  about 1-3 bits per spike (Borst & Theunissen 1999, Nat Neurosci 2:947).
+  The model is 10 (mouse) to 1000 (human, fly) times lower. This is not a
+  failure of the code but of the comparison, for four reasons: (1) the
+  stimulus is one static picture and the code is a spike count over 100 ms,
+  so spike timing carries nothing; (2) the information is capped by the
+  picture: 128 x 128 luminance values, about 16,000 degrees of freedom, and
+  ideal human neurons reach 50,600 bits, about 3 bits per degree of freedom,
+  so the human eye's 16 million spikes are far more than the picture can
+  use; (3) cells overlap heavily (ON and OFF pairs, several cortical scales,
+  three colour classes at each place), so their spikes are redundant;
+  (4) a model neuron's count is the sum of the spikes of all the real cells
+  it stands for (82 receptors for a human cortex cell), so "spikes" are real
+  spikes. The fly's counts stand for graded photoreceptor signals at a
+  2500 spikes/s resting rate, and its bits per spike has no biological
+  counterpart. The mouse, sparse at 0.4 spikes per cell, is the closest.
+- **Information rate.** The human model sends 0.39 Mbit/s about this
+  60 degree, 128 px picture. Koch et al. (2006, Curr Biol 16:1428) estimated
+  about 875 kbit/s for the guinea pig retina and about 10 Mbit/s for the
+  human retina. The model's figure is below the human estimate as expected:
+  128 px across 60 degrees is 1/50 of foveal resolution.
+- **Spike noise costs** 23% of the human's bits, 66% of the mouse's and 27%
+  of the fly's (real / ideal). The mouse is the most spike-limited, as its
+  PSNR figures already showed.
