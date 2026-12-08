@@ -76,6 +76,55 @@ class FactoredStage(LinearStage):
         return total.reshape(self.in_shape)
 
 
+def _magnitudes(stage: SparseStage | FactoredStage) -> list:
+    """The stage's chains of matrices with every weight made positive."""
+    if isinstance(stage, SparseStage):
+        return [[abs(stage.matrix)]]
+    return [[abs(matrix) for matrix in chain] for chain in stage.terms]
+
+
+def balance(stage: SparseStage | FactoredStage) -> np.ndarray:
+    """How little each cell's weights cancel: |M 1| / (|M| 1).
+
+    1 for a cell whose weights all have one sign, which reports the mean level
+    of its inputs; near 0 for a cell that responds to contrast only. 0 for a
+    cell with no inputs.
+    """
+    ones = np.ones(int(np.prod(stage.in_shape)))
+    signed = np.abs(stage.forward(ones.reshape(stage.in_shape))).ravel()
+    total = 0.0
+    for chain in _magnitudes(stage):
+        v = ones
+        for matrix in chain:
+            v = matrix @ v
+        total = total + v
+    return np.divide(signed, total, out=np.zeros_like(signed), where=total > 0)
+
+
+def overlap(stage: SparseStage | FactoredStage) -> Callable:
+    """How much each pair of a stage's cells see the same inputs.
+
+    The weights are |M| |M|^T, where |M| is the stage's matrix with every
+    weight made positive (for a factored stage, the sum over its terms of the
+    products of its factors so made): symmetric, and nowhere negative. They
+    are returned as a function on (cells, k) arrays.
+    """
+    chains = _magnitudes(stage)
+
+    def weights(v):
+        total = 0.0
+        for chain in chains:
+            u = v
+            for matrix in reversed(chain):
+                u = matrix.T @ u
+            for matrix in chain:
+                u = matrix @ u
+            total = total + u
+        return total
+
+    return weights
+
+
 def gaussian(dy: np.ndarray, dx: np.ndarray, sigma: float) -> np.ndarray:
     return np.exp(-(dy**2 + dx**2) / (2.0 * sigma**2))
 

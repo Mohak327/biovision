@@ -6,6 +6,7 @@ import numpy as np
 
 from .pipeline import NeuralCode, Pipeline
 from .regularizers import chroma, laplacian
+from .stage import PooledStage
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,14 @@ def uncoupling(data, prior, shape: tuple[int, int, int]):
     return precondition
 
 
+def _undo(responses: np.ndarray, stages) -> np.ndarray:
+    """Apply the inverses of pointwise `stages`, last first."""
+    y = np.asarray(responses, dtype=float)
+    for stage in reversed(stages):
+        y = stage.inverse(y)
+    return y
+
+
 class Decoder:
     """Solves min ||A x - y||^2 + lam * prior(x) by conjugate gradients.
 
@@ -140,10 +149,7 @@ class Decoder:
 
     def linear_drive(self, responses: np.ndarray) -> np.ndarray:
         """Undo the pointwise stages: spike counts back to the linear response."""
-        y = np.asarray(responses, dtype=float)
-        for stage in reversed(self.pipeline.pointwise_stages):
-            y = stage.inverse(y)
-        return y
+        return _undo(responses, self.pipeline.pointwise_stages)
 
     def progress(self, residual: float) -> float:
         """How far a solve with this relative residual is from done, from 0 to 1.
@@ -165,8 +171,13 @@ class Decoder:
 
         The slope may differ from signal to signal (cells that stand for
         different numbers of real cells); each variance is then scaled by its own.
+
+        With a first stage that pools (`PooledStage`), the drive is the
+        signal that stage passed on, which `decode` fits (`_weighted_drive`).
         """
         signals = self.pipeline.out_shape
+        stages = self.pipeline.pointwise_stages
+        elementwise = stages[1:] if isinstance(stages[0], PooledStage) else stages
         cells = code.responses.shape[len(signals):]  # the cells that carry one signal
         n_cells = int(np.prod(cells))
         probes = np.zeros((n_cells + 1, *signals, n_cells))
@@ -174,9 +185,9 @@ class Decoder:
             probes[cell + 1, ..., cell] = 1.0
         probes = probes.reshape(n_cells + 1, *signals, *cells)
         # With no spikes, then with one spike in each cell of every signal.
-        drive = np.stack([self.linear_drive(probe) for probe in probes])
+        drive = np.stack([_undo(probe, elementwise) for probe in probes])
         slopes = drive[1:] - drive[0]
-        variance = self.pipeline.pointwise_stages[-1].variance(code.responses)
+        variance = stages[-1].variance(code.responses)
         variance = np.moveaxis(variance.reshape(*signals, n_cells), -1, 0)
         total = 0.0
         for of_cell, slope in zip(variance, slopes):
@@ -186,14 +197,33 @@ class Decoder:
                 total += float(np.mean(of_cell * slope**2))
         return float(total)
 
+    def _weighted_drive(self, responses: np.ndarray):
+        """The drive the solve fits, and each signal's weight in the fit (None: all 1).
+
+        A first stage that pools (`PooledStage`) is not undone. Its output r is
+        fitted as g * (A x), where g is each signal's gain, read from the exact
+        inverse with its pool held fixed. The spike noise is about as large on
+        every r, but undoing the gain would scale it by 1 / g, most where the
+        signal is strongest: fitting r weighs each signal by how well it is
+        known. The fit is exact for a noise-free code.
+        """
+        stages = self.pipeline.pointwise_stages
+        if not isinstance(stages[0], PooledStage):
+            return self.linear_drive(responses).ravel(), None
+        drive = _undo(responses, stages[1:])
+        return drive.ravel(), 1.0 / stages[0].inverse_slope(drive).ravel()
+
     def decode(self, code: NeuralCode, on_iteration=None) -> Reconstruction:
         """Reconstruct the image. If given, `on_iteration(k, image, residual)` receives the
         estimate after each solver iteration, as (channels, size, size) in [0, 1]."""
         pipeline = self.pipeline
         a = pipeline.linear_operator()
         shape = pipeline.in_shape
+        drive, gain = self._weighted_drive(code.responses)
 
         def data(v):
+            if gain is not None:
+                return a.rmatvec(gain**2 * a.matvec(v))
             return a.rmatvec(a.matvec(v))
 
         def prior(v):
@@ -203,7 +233,7 @@ class Decoder:
         def normal(v):
             return data(v) + prior(v)
 
-        b = a.rmatvec(self.linear_drive(code.responses).ravel())
+        b = a.rmatvec(drive if gain is None else gain * drive)
         def as_image(v):
             return np.clip(v.reshape(shape), 0.0, 1.0)
 

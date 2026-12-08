@@ -3,7 +3,7 @@ from ..core.field import VisualField
 from ..core.pipeline import Pipeline
 from ..core.registry import species
 from ..stages.receptive import RetinaClass
-from .eye import EyeParams, Rods, assemble
+from .eye import EyeParams, Normalization, Rods, assemble
 
 DESCRIPTION = (
     "Humans have three cone types (L, M, S) packed most densely at the fovea, "
@@ -112,6 +112,21 @@ RODS = Rods(
     defocus_d=0.37,
 )
 
+# Contrast gain control in the cortex (Carandini & Heeger 2012), used only by a
+# run that asks for it (`run(normalized=True)`; phase 4 of the audit).
+NORMALIZATION = Normalization(
+    # The mean pool of the three bundled samples at 128 px across 60 degrees:
+    # 0.0164, 0.0124 and 0.0158. Measured for this work; a calibration at that
+    # size (with the mean-level cells, which are not pooled, it was 0.0177 at
+    # 96 px and 0.0254 at 64 px, where the cortex has fewer scales).
+    typical_pool=0.015,
+    # V1 cells are half-saturated at a contrast of about 0.1 to 0.3 (Albrecht
+    # & Hamilton 1982, quoted from memory), against a typical local contrast
+    # of natural pictures of about 0.3 to 0.4: about a third of the typical
+    # pool. An estimate.
+    semi_saturation=0.3,
+)
+
 PARAMS = EyeParams(
     receptor_names=("L", "M", "S"),
     # Linear RGB to LMS (Vienot et al. 1999), rows scaled to sum to 1.
@@ -199,6 +214,7 @@ PARAMS = EyeParams(
     # macular density of 0.35 at 460 nm and a lens density of a few tenths, so
     # roughly 0.3 to 0.5 for S). Measured at 0.3: -0.2 dB in a lit room.
     rods=RODS,
+    normalization=NORMALIZATION,
 )
 
 # Parasol cells: the retina's other main class of ganglion cell, about 10% of
