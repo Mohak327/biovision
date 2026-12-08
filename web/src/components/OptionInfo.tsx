@@ -8,7 +8,7 @@ export type Info = {
   figure: ReactNode;
   caption: string;
   sections: { heading: string; text: string }[];
-  sources: string;
+  sources: { label: string; doi: string }[];
 };
 
 /** A repeatable stream of numbers in [0, 1), so a diagram is the same on every render. */
@@ -128,7 +128,10 @@ export const OPTION_INFO: Record<RunOption, Info> = {
           "centre and -2.5 dB over the whole picture, at 128 px.",
       },
     ],
-    sources: "Curcio et al. 1990; Horton & Hoyt 1991.",
+    sources: [
+      { label: "Curcio et al. 1990", doi: "10.1002/cne.902920402" },
+      { label: "Horton & Hoyt 1991", doi: "10.1001/archopht.1991.01080060080030" },
+    ],
   },
   normalized: {
     title: "Contrast normalization",
@@ -154,7 +157,7 @@ export const OPTION_INFO: Record<RunOption, Info> = {
           "low-contrast pictures.",
       },
     ],
-    sources: "Carandini & Heeger 2012.",
+    sources: [{ label: "Carandini & Heeger 2012", doi: "10.1038/nrn3136" }],
   },
   opsin_gradient: {
     title: "Opsin gradient",
@@ -180,7 +183,11 @@ export const OPTION_INFO: Record<RunOption, Info> = {
           "real neurons spike noise hides most of the difference.",
       },
     ],
-    sources: "Szél et al. 1992; Applebury et al. 2000; Baden et al. 2013.",
+    sources: [
+      { label: "Szél et al. 1992", doi: "10.1002/cne.903250302" },
+      { label: "Applebury et al. 2000", doi: "10.1016/S0896-6273(00)00062-3" },
+      { label: "Baden et al. 2013", doi: "10.1016/j.neuron.2013.09.030" },
+    ],
   },
 };
 
@@ -219,7 +226,18 @@ export function InfoDialog({ info }: { info: Info }) {
             <p>{section.text}</p>
           </section>
         ))}
-        <p className="info-sources">Sources: {info.sources}</p>
+        <p className="info-sources">
+          Sources:{" "}
+          {info.sources.map((source, i) => (
+            <span key={source.doi}>
+              {i > 0 && "; "}
+              <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noopener noreferrer">
+                {source.label}
+              </a>
+            </span>
+          ))}
+          .
+        </p>
         <div className="info-actions">
           <button type="button" className="info-close" onClick={() => dialog.current?.close()}>
             Close
