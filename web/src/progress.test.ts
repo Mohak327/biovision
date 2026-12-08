@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimatedSeconds, roundDuration, runProgress } from "./progress";
+import { elapsedText, estimatedSeconds, roundDuration, runProgress } from "./progress";
 
 const STAGES = ["color", "optics", "mosaic", "decoding"];
 const running = (current: number, fraction = 0) =>
@@ -58,5 +58,15 @@ describe("roundDuration", () => {
     expect(roundDuration(23)).toBe("about 25 seconds");
     expect(roundDuration(70)).toBe("about a minute");
     expect(roundDuration(290)).toBe("about 5 minutes");
+  });
+});
+
+describe("elapsedText", () => {
+  it("counts whole seconds, then minutes and seconds", () => {
+    expect(elapsedText(0)).toBe("0 s so far");
+    expect(elapsedText(12.7)).toBe("12 s so far");
+    expect(elapsedText(59.9)).toBe("59 s so far");
+    expect(elapsedText(65)).toBe("1 min 5 s so far");
+    expect(elapsedText(120)).toBe("2 min 0 s so far");
   });
 });

@@ -38,6 +38,13 @@ export function estimatedSeconds({ species, size_px, neuron_density }: RunSize):
   return reference * (size_px / REFERENCE_PX) ** 2 * neuron_density;
 }
 
+/** How long the run has taken so far, to the whole second. */
+export function elapsedText(seconds: number): string {
+  const whole = Math.floor(seconds);
+  if (whole < 60) return `${whole} s so far`;
+  return `${Math.floor(whole / 60)} min ${whole % 60} s so far`;
+}
+
 /** A run time in round words: nobody needs an estimate to the second. */
 export function roundDuration(seconds: number): string {
   if (seconds < 45) return `about ${Math.max(5, Math.round(seconds / 5) * 5)} seconds`;

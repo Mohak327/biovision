@@ -18,6 +18,19 @@ import { useRun } from "./useRun";
 const WAITING = [0, 1, 2]; // placeholders shown until the server lists its pictures
 const SERVER_HELP = "The Python server is not answering. Start it with: biovision serve";
 
+/** Seconds since the current run started, ticking once a second; a new run starts from 0. */
+function useElapsedSeconds(running: boolean, ...run: unknown[]): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    setSeconds(0);
+    if (!running) return;
+    const start = performance.now();
+    const timer = window.setInterval(() => setSeconds((performance.now() - start) / 1000), 1000);
+    return () => window.clearInterval(timer);
+  }, [running, ...run]);
+  return seconds;
+}
+
 /** One measurement, or a ghost bar while the run has not produced it yet. */
 function Reading({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -48,6 +61,7 @@ export function App() {
   }, []);
 
   const run = useRun(settings, source);
+  const elapsed = useElapsedSeconds(run.status === "running", settings, source);
   const current = species.find((item) => item.name === settings.species);
   const result = run.status === "done" ? run.result : null;
 
@@ -139,7 +153,7 @@ export function App() {
             busy={run.status === "running"}
           />
           <p className="status" role="status" data-state={run.status}>{runStatus(run, settings.species)}</p>
-          <p className="status-estimate">{runEstimate(run, settings)}</p>
+          <p className="status-estimate">{runEstimate(run, settings, elapsed)}</p>
           {result && !result.converged && (
             <p className="measure-note">The solver stopped before fully settling; this is its best estimate.</p>
           )}
