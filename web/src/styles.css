@@ -218,11 +218,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--chip);
   color: var(--ink-soft); font: italic 700 0.75rem/1 Georgia, serif; vertical-align: 0.1em; cursor: pointer;
 }
-.info-button[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.info-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.choice-info {
-  font-size: var(--step--1); color: var(--ink-soft); margin: 0.4rem 0 0; padding: 0.5rem 0.7rem;
-  border-left: 3px solid var(--line); background: var(--chip); border-radius: 0 6px 6px 0; max-width: 60ch;
+.info-button:hover { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.info-button:focus-visible, .info-close:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.info-dialog {
+  max-width: min(34rem, calc(100vw - 2rem)); padding: 1.5rem 1.75rem 1.25rem;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--slide-raised); color: var(--ink); font-weight: 400;
+  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.3);
+}
+.info-dialog::backdrop { background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px); }
+.info-dialog h3 { margin: 0 0 0.6rem; font-size: var(--step-1); }
+.info-dialog p { margin: 0; line-height: 1.55; }
+.info-actions { display: flex; justify-content: flex-end; margin-top: 1.25rem; }
+.info-close {
+  padding: 0.4rem 1rem; border: 1px solid var(--ink); border-radius: 999px;
+  background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; cursor: pointer;
 }
 .field { display: grid; gap: 0.25rem; margin-top: 0.75rem; }
 .field:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 0.5rem; }

@@ -1,5 +1,5 @@
 // Named choices instead of raw sliders, grouped by the part of the eye they change.
-import { useId, useState } from "react";
+import { useId, useRef } from "react";
 import type { RunOption, Settings, SpeciesInfo } from "../api";
 import {
   DENSITY_PRESETS, FOV_PRESETS, NEURON_PRESETS, type Preset, SIZE_PRESETS, WINDOW_PRESETS,
@@ -16,29 +16,50 @@ type ChoiceProps = {
   info?: string; // background on the biology, behind an "i" button
 };
 
+/** The biology behind an option, in a modal dialog: Esc, the Close button or a click outside closes it. */
+function InfoDialog({ title, text }: { title: string; text: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  return (
+    <>
+      <button
+        type="button"
+        className="info-button"
+        aria-label={`About ${title.toLowerCase()}`}
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+      >
+        i
+      </button>
+      <dialog
+        ref={dialog}
+        className="info-dialog"
+        aria-labelledby={titleId}
+        onClick={(event) => {
+          if (event.target === dialog.current) dialog.current.close(); // the backdrop
+        }}
+      >
+        <h3 id={titleId}>{title}</h3>
+        <p>{text}</p>
+        <div className="info-actions">
+          <button type="button" className="info-close" onClick={() => dialog.current?.close()}>
+            Close
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 function Choice({ legend, presets, value, onChange, disabled, note, info }: ChoiceProps) {
   const name = useId();
-  const infoId = useId();
-  const [open, setOpen] = useState(false);
   const active = presets.find((preset) => preset.value === value);
   return (
     <fieldset className="choice" disabled={disabled}>
       <legend>
         {legend}
-        {info && (
-          <button
-            type="button"
-            className="info-button"
-            aria-label={`About ${legend.toLowerCase()}`}
-            aria-expanded={open}
-            aria-controls={infoId}
-            onClick={() => setOpen((shown) => !shown)}
-          >
-            i
-          </button>
-        )}
+        {info && <InfoDialog title={legend} text={info} />}
       </legend>
-      {info && open && <p id={infoId} className="choice-info">{info}</p>}
       <div className="choice-options">
         {presets.map((preset) => (
           <label key={preset.value} className="choice-option">
