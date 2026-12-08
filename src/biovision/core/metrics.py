@@ -9,6 +9,11 @@ def psnr(original: np.ndarray, reconstruction: np.ndarray) -> float:
     return float("inf") if mse == 0 else float(10.0 * np.log10(1.0 / mse))
 
 
+def channel_psnr(original: np.ndarray, reconstruction: np.ndarray) -> tuple[float, float, float]:
+    """PSNR of the red, green and blue channels, each scored alone."""
+    return tuple(psnr(original[..., c], reconstruction[..., c]) for c in range(3))
+
+
 def ssim(original: np.ndarray, reconstruction: np.ndarray) -> float:
     """Structural similarity, between -1 and 1."""
     return float(structural_similarity(original, reconstruction, channel_axis=-1, data_range=1.0))
