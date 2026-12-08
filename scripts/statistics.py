@@ -39,7 +39,7 @@ SKIMAGE = {
 GRID_IMAGES = ("astronaut", "cat", "coffee", "rocket")
 FIELDS = ("species", "image", "condition", "seed", "psnr_db", "ssim", "psnr_r", "psnr_g",
           "psnr_b", "neurons", "total_spikes", "lam", "runtime_s")
-METRICS = ("psnr_db", "ssim", "psnr_r", "psnr_g", "psnr_b", "red_share")
+METRICS = ("psnr_db", "ssim", "psnr_r", "psnr_g", "psnr_b", "red_share", "psnr_gb")
 BOOTSTRAPS = 10_000
 
 
@@ -105,6 +105,8 @@ def read_runs(path: Path) -> list[dict]:
         # The share of the squared error that is in the red channel.
         mse = [10 ** (-row[f"psnr_{c}"] / 10) for c in "rgb"]
         row["red_share"] = mse[0] / sum(mse)
+        # PSNR over green and blue only: the score if red were rebuilt perfectly.
+        row["psnr_gb"] = -10 * np.log10((mse[1] + mse[2]) / 2)
     return rows
 
 
@@ -184,7 +186,7 @@ def summarize(args) -> None:
             writer.writerow({k: (f"{v:.4g}" if isinstance(v, float) else v)
                              for k, v in entry.items()})
     for entry in summary:
-        if entry["metric"] in ("psnr_db", "ssim", "red_share") or "minus" in entry["metric"] \
+        if entry["metric"] in ("psnr_db", "ssim", "red_share", "psnr_gb") or "minus" in entry["metric"] \
                 or "difference" in entry["metric"]:
             seed_sd = entry["seed_sd"]
             seed_sd = f"{seed_sd:.3f}" if isinstance(seed_sd, float) else seed_sd
