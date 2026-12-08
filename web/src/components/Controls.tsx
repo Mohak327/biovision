@@ -1,5 +1,6 @@
 // Named choices instead of raw sliders, grouped by the part of the eye they change.
-import { useId, useRef } from "react";
+import { useId } from "react";
+import { type Info, InfoDialog, OPTION_INFO } from "./OptionInfo";
 import type { RunOption, Settings, SpeciesInfo } from "../api";
 import {
   DENSITY_PRESETS, FOV_PRESETS, NEURON_PRESETS, type Preset, SIZE_PRESETS, WINDOW_PRESETS,
@@ -13,43 +14,8 @@ type ChoiceProps = {
   onChange: (value: number) => void;
   disabled?: boolean;
   note?: string;
-  info?: string; // background on the biology, behind an "i" button
+  info?: Info; // the biology behind the option, in a modal
 };
-
-/** The biology behind an option, in a modal dialog: Esc, the Close button or a click outside closes it. */
-function InfoDialog({ title, text }: { title: string; text: string }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  return (
-    <>
-      <button
-        type="button"
-        className="info-button"
-        aria-label={`About ${title.toLowerCase()}`}
-        aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
-      >
-        i
-      </button>
-      <dialog
-        ref={dialog}
-        className="info-dialog"
-        aria-labelledby={titleId}
-        onClick={(event) => {
-          if (event.target === dialog.current) dialog.current.close(); // the backdrop
-        }}
-      >
-        <h3 id={titleId}>{title}</h3>
-        <p>{text}</p>
-        <div className="info-actions">
-          <button type="button" className="info-close" onClick={() => dialog.current?.close()}>
-            Close
-          </button>
-        </div>
-      </dialog>
-    </>
-  );
-}
 
 function Choice({ legend, presets, value, onChange, disabled, note, info }: ChoiceProps) {
   const name = useId();
@@ -58,7 +24,7 @@ function Choice({ legend, presets, value, onChange, disabled, note, info }: Choi
     <fieldset className="choice" disabled={disabled}>
       <legend>
         {legend}
-        {info && <InfoDialog title={legend} text={info} />}
+        {info && <InfoDialog info={info} />}
       </legend>
       <div className="choice-options">
         {presets.map((preset) => (
@@ -104,32 +70,6 @@ const GRADIENT_PRESETS: Preset[] = [
   { value: 1, label: "on", hint: "UV cones look at the sky above the horizon, green cones at the ground below it" },
 ];
 
-// Background for each species' own options. Evolutionary reasons are given as
-// proposals, never as one settled cause.
-const OPTION_INFO: Record<RunOption, string> = {
-  foveated:
-    "Human cones are packed most densely in the fovea, the small central part of the visual " +
-    "field used for detailed fixation, and sampling grows sparser with eccentricity; the visual " +
-    "cortex likewise gives far more of itself to the centre (Horton & Hoyt 1991). This supports " +
-    "fine detail where gaze is directed, while the wide periphery covers a large field and helps " +
-    "orient gaze. In evolutionary terms it is a specialization consistent with animals that rely " +
-    "on directed gaze and detailed inspection; no single selective cause is settled. Here it " +
-    "moves the cortex's spikes towards the centre of the picture, with the same total.",
-  normalized:
-    "Many neurons divide their response by the pooled activity of their neighbours (divisive " +
-    "normalization; Carandini & Heeger 2012). It keeps cells within their firing range across " +
-    "bright and dim, busy and plain scenes, and it is found in many brain areas and species, " +
-    "which suggests a general-purpose computation rather than one adaptation. Here each cortex " +
-    "cell is divided by the activity of the cells that overlap it.",
-  opsin_gradient:
-    "In the mouse, cones in the lower retina, which view the sky, mostly carry the UV-sensitive " +
-    "opsin, and cones in the upper retina, which view the ground, mostly carry the green-" +
-    "sensitive one (Szél et al. 1992; Baden et al. 2013). The sky is rich in short wavelengths and " +
-    "the ground in green. One proposed benefit is better contrast for dark shapes against the " +
-    "bright sky, such as a bird of prey overhead (Baden et al. 2013); that is one hypothesis among " +
-    "others. Here UV cones fill the top of the picture and green cones the bottom.",
-};
-
 const OPTION_NAMES: Record<RunOption, string> = {
   foveated: "foveation", normalized: "normalization", opsin_gradient: "opsin gradient",
 };
@@ -165,7 +105,7 @@ export function Controls({ settings, species, onChange }: Props) {
         <summary>
           More about the eye
           {active.length > 0 && (
-            <span className="fold-note"> · {active.map((option) => OPTION_NAMES[option]).join(" and ")} on</span>
+            <span className="fold-note"> Â· {active.map((option) => OPTION_NAMES[option]).join(" and ")} on</span>
           )}
         </summary>
         <Choice
