@@ -103,3 +103,11 @@ def test_a_foveated_run_of_an_eye_without_magnification_is_the_default_run():
     for name in ("mouse", "fly"):
         assert (run(image, name, size_px=SIZE, foveated=True).metrics["psnr_db"]
                 == run(image, name, size_px=SIZE).metrics["psnr_db"])
+
+def test_the_rate_plot_of_a_foveated_run_is_the_curve_of_the_average_cell():
+    from biovision.run import PLOT_POINTS, stage_plots
+    result = run(np.random.default_rng(0).random((SIZE, SIZE, 3)), "human", size_px=SIZE,
+                 foveated=True)
+    rates = stage_plots(result.pipeline, result.code)["rate"]["rates"]
+    assert set(rates) == {"ON cells", "OFF cells"}
+    assert all(len(curve) == PLOT_POINTS for curve in rates.values())

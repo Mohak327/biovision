@@ -271,6 +271,20 @@ def receptor_stages(params: EyeParams, field: VisualField, mosaic: Mosaic) -> li
     ]
 
 
+def run_options(params: EyeParams) -> tuple[str, ...]:
+    """The options of `run` that this eye states values for, and so can take.
+
+    "foveated" needs a cortex and a cortical magnification; "normalized" needs
+    `normalization`. An eye without them would be unchanged by either.
+    """
+    options = []
+    if params.cortex_e2_deg and params.cortex_sf_cpd:
+        options.append("foveated")
+    if params.normalization is not None:
+        options.append("normalized")
+    return tuple(options)
+
+
 def rate_stage(params: EyeParams, each):
     """The firing-rate stage for output cells that each stand for `each` real cells.
 

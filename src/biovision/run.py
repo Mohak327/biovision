@@ -85,15 +85,21 @@ def stage_plots(pipeline: Pipeline, code: NeuralCode) -> dict[str, dict]:
     The rate stage: its curve, evaluated by the stage itself over the range of
     responses this picture produced (`response` against `rates`, one curve per
     kind of cell), and how many cells fall in each interval of that range
-    (`cells`). The spike stage: a histogram of the counts its cells fired.
+    (`cells`). Where cells have ranges of their own (a foveated run), the curve
+    is the average cell's. The spike stage: a histogram of the counts its cells fired.
     """
     rate_stage, spike_stage = pipeline.pointwise_stages[-2:]
     before_rate = pipeline.stages[pipeline.stages.index(rate_stage) - 1]
-    drive = np.asarray(code.intermediates[before_rate.name], dtype=float).ravel()
+    drive = np.asarray(code.intermediates[before_rate.name], dtype=float)
     reach = float(np.max(np.abs(np.percentile(drive, (0.5, 99.5))))) or 1.0
     response = np.linspace(-reach, reach, PLOT_POINTS)
-    rates = np.asarray(rate_stage.forward(response), dtype=float).reshape(PLOT_POINTS, -1)
-    kinds = ("ON cells", "OFF cells") if rates.shape[1] == 2 else ("cells",)
+    # Each point of the curve given to every cell, then averaged over the cells.
+    probe = response.reshape(PLOT_POINTS, *([1] * drive.ndim))
+    curves = np.asarray(rate_stage.forward(probe), dtype=float)
+    n_kinds = curves.shape[-1] if curves.ndim > probe.ndim else 1
+    rates = curves.reshape(PLOT_POINTS, -1, n_kinds).mean(axis=1)
+    kinds = ("ON cells", "OFF cells") if n_kinds == 2 else ("cells",)
+    drive = drive.ravel()
     in_range, _ = np.histogram(drive, bins=response)
     fired, edges = np.histogram(np.asarray(code.responses).ravel(), bins=SPIKE_BINS)
     return {

@@ -33,6 +33,7 @@ from .core.registry import species
 from .report import tables
 from .report.export import build_report, write_report, zip_report
 from .run import RunResult, build_pipeline, run, spike_counts, stage_outputs
+from .species.eye import run_options
 
 FRAME_INTERVAL_S = 0.05  # send a decoding frame at most this often
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
@@ -57,6 +58,8 @@ class Settings(BaseModel):
     neuron_density: float = Field(1.0, gt=0, le=16)
     looks: int = Field(1, ge=1, le=16)
     photons_per_s: float | None = Field(None, gt=0)
+    foveated: bool = False
+    normalized: bool = False
 
     def run_options(self) -> dict:
         return self.model_dump(exclude={"species"})
@@ -74,6 +77,10 @@ def _parse_settings(text: str) -> Settings:
     if settings.species not in species.names():
         known = ", ".join(species.names())
         raise HTTPException(400, f"unknown species '{settings.species}'; registered: {known}")
+    offered = _species_info(settings.species)["options"]
+    for option in ("foveated", "normalized"):
+        if getattr(settings, option) and option not in offered:
+            raise HTTPException(400, f"the {settings.species} eye has no '{option}' option")
     return settings
 
 
@@ -164,6 +171,7 @@ def _species_info(name: str) -> dict:
     return {"name": name, "description": pipeline.description,
             "receptors": list(params.receptor_names),
             "has_cortex": bool(params.cortex_sf_cpd), "citations": list(pipeline.citations),
+            "options": list(run_options(params)),  # human-only options stay with the human
             # The steps of a run, so the page can lay them out before one starts.
             "stages": [stage.name for stage in pipeline.stages] + ["decoding"]}
 

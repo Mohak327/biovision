@@ -40,6 +40,25 @@ def test_species_lists_every_registered_species():
     assert "gabor" in human["stages"] and human["stages"][-1] == "decoding"
 
 
+def test_each_species_lists_only_the_run_options_its_eye_states():
+    options = {item["name"]: item["options"] for item in client.get("/api/species").json()}
+    assert options == {"fly": [], "human": ["foveated", "normalized"], "mouse": []}
+
+
+@pytest.mark.parametrize("option", ["foveated", "normalized"])
+def test_an_option_the_species_does_not_state_is_refused(option):
+    response = client.post("/api/runs", data=form({**FLY, option: True}, sample="astronaut"))
+    assert response.status_code == 400
+    assert option in response.json()["detail"]
+
+
+def test_a_human_run_takes_the_human_options():
+    settings = {"species": "human", "size_px": 32, "foveated": True, "normalized": True}
+    result = events(client.post("/api/runs", data=form(settings, sample="astronaut")))[-1]
+    assert result["type"] == "result"
+    assert result["settings"]["foveated"] is True and result["settings"]["normalized"] is True
+
+
 def test_samples_are_listed_and_served_as_png():
     assert client.get("/api/samples").json() == ["astronaut", "cat", "coffee"]
     response = client.get("/api/samples/cat")
