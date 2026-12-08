@@ -2,9 +2,31 @@ import { describe, expect, it } from "vitest";
 import { NdjsonParser, decodeFloat32, decodeUint8 } from "./api";
 import { linePath, niceTicks } from "./chart";
 import {
-  DEFAULT_SETTINGS, DENSITY_PRESETS, RECEPTOR_COLORS, SIZE_PRESETS, WINDOW_PRESETS, presetLabel,
-  stageLabel,
+  DEFAULT_SETTINGS, DENSITY_PRESETS, RECEPTOR_COLORS, SIZE_PRESETS, WINDOW_PRESETS, offeredOnly,
+  presetLabel, stageLabel,
 } from "./presets";
+
+describe("species options", () => {
+  const eye = (name: string, options: string[]) => ({
+    name, description: "", receptors: [], has_cortex: true, citations: [], stages: [], options,
+  });
+
+  it("are off by default", () => {
+    expect(DEFAULT_SETTINGS.foveated).toBe(false);
+    expect(DEFAULT_SETTINGS.normalized).toBe(false);
+  });
+
+  it("are switched off for a species that does not offer them", () => {
+    const on = { ...DEFAULT_SETTINGS, species: "mouse", foveated: true, normalized: true };
+    expect(offeredOnly(on, eye("mouse", []))).toMatchObject({ foveated: false, normalized: false });
+  });
+
+  it("are kept for a species that offers them, and left alone before the species load", () => {
+    const on = { ...DEFAULT_SETTINGS, foveated: true, normalized: true };
+    expect(offeredOnly(on, eye("human", ["foveated", "normalized"]))).toEqual(on);
+    expect(offeredOnly(on, undefined)).toEqual(on);
+  });
+});
 
 describe("NdjsonParser", () => {
   it("returns whole lines and keeps a partial line for the next chunk", () => {

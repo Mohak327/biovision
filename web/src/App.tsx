@@ -11,7 +11,7 @@ import { SignalPath, runEstimate, runStatus } from "./components/SignalPath";
 import { SpeciesPicker } from "./components/SpeciesPicker";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { TitleEye } from "./components/TitleEye";
-import { DEFAULT_SETTINGS, capitalised } from "./presets";
+import { DEFAULT_SETTINGS, capitalised, offeredOnly } from "./presets";
 import { useTheme } from "./theme";
 import { useRun } from "./useRun";
 
@@ -51,7 +51,12 @@ export function App() {
   const current = species.find((item) => item.name === settings.species);
   const result = run.status === "done" ? run.result : null;
 
-  const change = (patch: Partial<Settings>) => setSettings((previous) => ({ ...previous, ...patch }));
+  // A species-only option is switched off when the chosen species does not offer it.
+  const change = (patch: Partial<Settings>) =>
+    setSettings((previous) => {
+      const next = { ...previous, ...patch };
+      return offeredOnly(next, species.find((item) => item.name === next.species));
+    });
   const metrics = result?.metrics;
 
   return (

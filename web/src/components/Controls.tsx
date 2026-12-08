@@ -95,6 +95,32 @@ export function Controls({ settings, species, onChange }: Props) {
         value={settings.size_px}
         onChange={(size_px) => onChange({ size_px })}
       />
+      {species && species.options.length > 0 && (
+        <fieldset className="choice">
+          <legend>Only the {species.name}'s eye</legend>
+          {species.options.includes("foveated") && (
+            <label className="field">
+              <input
+                type="checkbox"
+                checked={settings.foveated}
+                onChange={(event) => onChange({ foveated: event.target.checked })}
+              />
+              Foveation: more cortex, and so more spikes, near the centre of gaze
+            </label>
+          )}
+          {species.options.includes("normalized") && (
+            <label className="field">
+              <input
+                type="checkbox"
+                checked={settings.normalized}
+                onChange={(event) => onChange({ normalized: event.target.checked })}
+              />
+              Contrast normalization: each cell divided by its neighbours' activity
+            </label>
+          )}
+          <p className="choice-hint">Measured at 128 px: both lower the score overall.</p>
+        </fieldset>
+      )}
       <details className="advanced">
         <summary>Advanced</summary>
         <label className="field">

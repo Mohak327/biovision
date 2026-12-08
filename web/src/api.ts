@@ -10,7 +10,11 @@ export type Settings = {
   seed: number;
   density: number;
   neuron_density: number;
+  foveated: boolean; // offered only by a species whose eye states it (SpeciesInfo.options)
+  normalized: boolean;
 };
+
+export type RunOption = "foveated" | "normalized";
 
 export type ImageSource = { kind: "sample"; name: string } | { kind: "file"; file: File };
 
@@ -21,6 +25,7 @@ export type SpeciesInfo = {
   has_cortex: boolean;
   citations: string[];
   stages: string[]; // the steps of a run, ending with "decoding"
+  options: string[]; // the run options this species' eye states, e.g. "foveated"
 };
 
 export type MosaicEvent = {

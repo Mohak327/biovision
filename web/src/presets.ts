@@ -1,5 +1,5 @@
 // Named choices in place of raw numbers, and the words the page uses.
-import type { Settings } from "./api";
+import type { RunOption, Settings, SpeciesInfo } from "./api";
 
 export type Preset = { value: number; label: string; hint: string };
 
@@ -46,7 +46,18 @@ export const DEFAULT_SETTINGS: Settings = {
   seed: 0,
   density: 1,
   neuron_density: 1,
+  foveated: false,
+  normalized: false,
 };
+
+const RUN_OPTIONS: RunOption[] = ["foveated", "normalized"];
+
+/** The settings with every option the species does not offer switched off. */
+export function offeredOnly(settings: Settings, species: SpeciesInfo | undefined): Settings {
+  if (!species) return settings;
+  const off = RUN_OPTIONS.filter((option) => settings[option] && !species.options.includes(option));
+  return off.length ? { ...settings, ...Object.fromEntries(off.map((option) => [option, false])) } : settings;
+}
 
 export function presetLabel(presets: Preset[], value: number): string {
   return presets.find((preset) => preset.value === value)?.label ?? String(value);
