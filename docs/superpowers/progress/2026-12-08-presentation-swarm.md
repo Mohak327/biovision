@@ -32,3 +32,35 @@ narrow-field calibration.
 ## Timeline
 
 - 2026-12-08: branch `presentation` created; A, B, C and D dispatched.
+- 2026-12-08, check 1: A, C and D stalled (no output for 10 minutes while
+  waiting on long runs) and were resumed with orders to poll in short steps.
+  Nothing was lost; state at the stall:
+  - A: audit done. Across 60 degrees at 128 px every receptive field and
+    sampling grid is finer than a pixel at every eccentricity, so the part of
+    foveation that can show is cortical magnification of the spike budget
+    (Horton & Hoyt 1991). Built as `EyeParams.cortex_e2_deg`, off by default
+    (85f977d). Not yet measured.
+  - B: still running; design logged (98b5d82), code uncommitted.
+  - C: analysis module and script committed (5b4b33d, 607fb82); mouse
+    contrast sensitivity measured (0.05 c/deg: sensitivity 122). Fly, human
+    and bits per spike to do. Note: the 128 px grid resolves only up to
+    1.07 c/deg, below the human CSF peak.
+  - D: `channel_psnr` and `scripts/statistics.py` committed. Mouse and fly
+    done over 8 pictures x 5 seeds; human 1 of 8 pictures.
+
+## Results so far
+
+D, 128 px, 8 pictures, real neurons = 100 ms, 5 seeds; 95% bootstrap CI
+over pictures.
+
+| Species | PSNR real | PSNR ideal | SSIM real | Green+blue PSNR real | Red PSNR real |
+|---|---|---|---|---|---|
+| Mouse | 14.9 dB (13.1 to 16.9) | 16.0 dB (13.8 to 18.3) | 0.43 | 19.3 dB | 11.9 dB |
+| Fly | 14.9 dB (13.0 to 16.8) | 15.4 dB (13.5 to 17.6) | 0.39 | 19.8 dB | 11.7 dB |
+| Human | pending (34.8 dB on 1 picture) | pending (38.3) | | | |
+
+The "missing red channel dominates mouse and fly" claim holds: red is the
+worst channel on 8 of 8 pictures for both, 7 to 8 dB below green and blue
+with real neurons, and holds 69% (mouse) and 71% (fly) of the squared error.
+Mouse and fly do not differ with real neurons (difference 0.09 dB, CI -0.22
+to 0.35).
