@@ -50,27 +50,27 @@ const NOISE_PRESETS: Preset[] = [
   { value: 0, label: "ideal neurons", hint: "exact spike counts, with no randomness" },
 ];
 
+const FOVEATION_PRESETS: Preset[] = [
+  { value: 0, label: "off", hint: "every cortex cell fires for the same share of the spikes" },
+  { value: 1, label: "on", hint: "more cortex, so more spikes, near the centre of gaze (sharper there, softer at the edges)" },
+];
+
+const NORMALIZATION_PRESETS: Preset[] = [
+  { value: 0, label: "off", hint: "each cell answers to its own input alone" },
+  { value: 1, label: "on", hint: "each cell is divided by its neighbours' activity, so faint pictures drive it harder" },
+];
+
+const OPTION_NAMES: Record<string, string> = { foveated: "foveation", normalized: "normalization" };
+
 export function Controls({ settings, species, onChange }: Props) {
   const lamId = useId();
   const seedId = useId();
   const manual = settings.lam !== null;
+  const offered = species?.options ?? [];
+  const active = offered.filter((option) => settings[option as "foveated" | "normalized"]);
   return (
     <form className="controls" onSubmit={(event) => event.preventDefault()}>
       <h2>Change the eye</h2>
-      <Choice
-        legend="Receptors in the eye"
-        presets={DENSITY_PRESETS}
-        value={settings.density}
-        onChange={(density) => onChange({ density })}
-      />
-      <Choice
-        legend="Cells in the cortex"
-        presets={NEURON_PRESETS}
-        value={settings.neuron_density}
-        onChange={(neuron_density) => onChange({ neuron_density })}
-        disabled={species ? !species.has_cortex : false}
-        note={species && !species.has_cortex ? `The ${species.name} has no cortex stage.` : undefined}
-      />
       <Choice
         legend="How long it looks"
         presets={WINDOW_PRESETS}
@@ -84,45 +84,54 @@ export function Controls({ settings, species, onChange }: Props) {
         onChange={(value) => onChange({ noise: value === 1 })}
       />
       <Choice
-        legend="How much of its view the picture fills"
-        presets={FOV_PRESETS}
-        value={settings.fov_deg}
-        onChange={(fov_deg) => onChange({ fov_deg })}
-      />
-      <Choice
         legend="Picture detail"
         presets={SIZE_PRESETS}
         value={settings.size_px}
         onChange={(size_px) => onChange({ size_px })}
       />
-      {species && species.options.length > 0 && (
-        <fieldset className="choice">
-          <legend>Only the {species.name}'s eye</legend>
-          {species.options.includes("foveated") && (
-            <label className="field">
-              <input
-                type="checkbox"
-                checked={settings.foveated}
-                onChange={(event) => onChange({ foveated: event.target.checked })}
-              />
-              Foveation: more cortex, and so more spikes, near the centre of gaze
-            </label>
-          )}
-          {species.options.includes("normalized") && (
-            <label className="field">
-              <input
-                type="checkbox"
-                checked={settings.normalized}
-                onChange={(event) => onChange({ normalized: event.target.checked })}
-              />
-              Contrast normalization: each cell divided by its neighbours' activity
-            </label>
-          )}
-          <p className="choice-hint">Measured at 128 px: both lower the score overall.</p>
-        </fieldset>
-      )}
       <details className="advanced">
-        <summary>Advanced</summary>
+        <summary>
+          More about the eye
+          {active.length > 0 && (
+            <span className="fold-note"> · {active.map((option) => OPTION_NAMES[option]).join(" and ")} on</span>
+          )}
+        </summary>
+        <Choice
+          legend="Receptors in the eye"
+          presets={DENSITY_PRESETS}
+          value={settings.density}
+          onChange={(density) => onChange({ density })}
+        />
+        <Choice
+          legend="Cells in the cortex"
+          presets={NEURON_PRESETS}
+          value={settings.neuron_density}
+          onChange={(neuron_density) => onChange({ neuron_density })}
+          disabled={species ? !species.has_cortex : false}
+          note={species && !species.has_cortex ? `The ${species.name} has no cortex stage.` : undefined}
+        />
+        <Choice
+          legend="How much of its view the picture fills"
+          presets={FOV_PRESETS}
+          value={settings.fov_deg}
+          onChange={(fov_deg) => onChange({ fov_deg })}
+        />
+        {offered.includes("foveated") && (
+          <Choice
+            legend="Foveation"
+            presets={FOVEATION_PRESETS}
+            value={settings.foveated ? 1 : 0}
+            onChange={(value) => onChange({ foveated: value === 1 })}
+          />
+        )}
+        {offered.includes("normalized") && (
+          <Choice
+            legend="Contrast normalization"
+            presets={NORMALIZATION_PRESETS}
+            value={settings.normalized ? 1 : 0}
+            onChange={(value) => onChange({ normalized: value === 1 })}
+          />
+        )}
         <label className="field">
           <input
             type="checkbox"

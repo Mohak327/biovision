@@ -212,6 +212,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .advanced { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
 .advanced summary { cursor: pointer; font-weight: 700; }
+.fold-note { font-weight: 400; color: var(--ink-soft); }
 .field { display: grid; gap: 0.25rem; margin-top: 0.75rem; }
 .field:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 0.5rem; }
 .field input[type="number"] {
