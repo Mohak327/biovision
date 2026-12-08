@@ -403,3 +403,17 @@ td:nth-child(2) { font-variant-numeric: tabular-nums; word-break: break-word; ma
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Apply: the panel edits a draft; the picture is rebuilt once, when it is applied. */
+.apply-bar {
+  position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 0.75rem; margin-top: 1.25rem; padding: 0.75rem 0; border-top: 1px solid var(--line); background: var(--slide-raised);
+}
+.apply-note { margin: 0; font-size: var(--step--1); color: var(--ink-soft); }
+.apply-button {
+  flex: none; padding: 0.55rem 1.2rem; border: 1px solid var(--accent); border-radius: 999px;
+  background: var(--accent); color: var(--on-ink); font: inherit; font-weight: 700; cursor: pointer;
+}
+.apply-button:hover:not(:disabled) { filter: brightness(1.1); }
+.apply-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.apply-button:disabled { background: transparent; border-color: var(--line); color: var(--ink-soft); cursor: default; }

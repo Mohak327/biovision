@@ -48,6 +48,8 @@ type Props = {
   settings: Settings;
   species: SpeciesInfo | undefined;
   onChange: (patch: Partial<Settings>) => void;
+  pending: number; // how many settings differ from the ones the shown picture was run with
+  onApply: () => void;
 };
 
 const NOISE_PRESETS: Preset[] = [
@@ -74,14 +76,20 @@ const OPTION_NAMES: Record<RunOption, string> = {
   foveated: "foveation", normalized: "normalization", opsin_gradient: "opsin gradient",
 };
 
-export function Controls({ settings, species, onChange }: Props) {
+export function Controls({ settings, species, onChange, pending, onApply }: Props) {
   const lamId = useId();
   const seedId = useId();
   const manual = settings.lam !== null;
   const offered = (species?.options ?? []) as RunOption[];
   const active = offered.filter((option) => settings[option]);
   return (
-    <form className="controls" onSubmit={(event) => event.preventDefault()}>
+    <form
+      className="controls"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (pending > 0) onApply();
+      }}
+    >
       <h2>Change the eye</h2>
       <Choice
         legend="How long it looks"
@@ -191,6 +199,14 @@ export function Controls({ settings, species, onChange }: Props) {
           />
         </label>
       </details>
+      <div className="apply-bar">
+        <p className="apply-note" aria-live="polite">
+          {pending === 0 ? "The picture shows these settings." : `${pending} ${pending === 1 ? "change" : "changes"} not applied yet.`}
+        </p>
+        <button type="submit" className="apply-button" disabled={pending === 0}>
+          Apply changes
+        </button>
+      </div>
     </form>
   );
 }

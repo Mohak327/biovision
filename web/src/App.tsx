@@ -11,7 +11,7 @@ import { SignalPath, runEstimate, runStatus } from "./components/SignalPath";
 import { SpeciesPicker } from "./components/SpeciesPicker";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { TitleEye } from "./components/TitleEye";
-import { DEFAULT_SETTINGS, capitalised, offeredOnly } from "./presets";
+import { DEFAULT_SETTINGS, capitalised, changedSettings, offeredOnly } from "./presets";
 import { useTheme } from "./theme";
 import { useRun } from "./useRun";
 
@@ -44,7 +44,8 @@ function Reading({ label, value }: { label: string; value: string | null | undef
 export function App() {
   const [species, setSpecies] = useState<SpeciesInfo[]>([]);
   const [samples, setSamples] = useState<string[]>([]);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS); // what the shown picture was run with
+  const [draft, setDraft] = useState<Settings>(DEFAULT_SETTINGS); // what the panel is set to; Apply runs it
   const [source, setSource] = useState<ImageSource | null>(null);
   const [loadProblem, setLoadProblem] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -66,11 +67,17 @@ export function App() {
   const result = run.status === "done" ? run.result : null;
 
   // A species-only option is switched off when the chosen species does not offer it.
-  const change = (patch: Partial<Settings>) =>
-    setSettings((previous) => {
-      const next = { ...previous, ...patch };
-      return offeredOnly(next, species.find((item) => item.name === next.species));
-    });
+  const withOptions = (next: Settings) => offeredOnly(next, species.find((item) => item.name === next.species));
+  // The panel changes only the draft: nothing is rebuilt until Apply.
+  const edit = (patch: Partial<Settings>) => setDraft((previous) => withOptions({ ...previous, ...patch }));
+  const apply = () => setSettings(draft);
+  // Choosing an eye runs at once, and takes any changes waiting in the panel with it.
+  const chooseSpecies = (name: string) => {
+    const next = withOptions({ ...draft, species: name });
+    setDraft(next);
+    setSettings(next);
+  };
+  const pending = changedSettings(draft, settings);
   const metrics = result?.metrics;
 
   return (
@@ -140,7 +147,7 @@ export function App() {
         </div>
         <div>
           <span className="chooser-label">Eye</span>
-          <SpeciesPicker species={species} waiting={!loadProblem} selected={settings.species} onSelect={(name) => change({ species: name })} />
+          <SpeciesPicker species={species} waiting={!loadProblem} selected={settings.species} onSelect={chooseSpecies} />
         </div>
       </section>
 
@@ -164,7 +171,7 @@ export function App() {
             <Reading label="Receptors" value={metrics && Math.round(metrics.receptors).toLocaleString()} />
           </dl>
         </div>
-        <Controls settings={settings} species={current} onChange={change} />
+        <Controls settings={draft} species={current} onChange={edit} pending={pending.length} onApply={apply} />
       </main>
 
       <section className="journey" aria-labelledby="journey-title">

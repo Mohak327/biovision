@@ -53,6 +53,11 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const RUN_OPTIONS: RunOption[] = ["foveated", "normalized", "opsin_gradient"];
 
+/** The settings a draft has changed from the ones the shown picture was run with. */
+export function changedSettings(draft: Settings, applied: Settings): (keyof Settings)[] {
+  return (Object.keys(draft) as (keyof Settings)[]).filter((key) => draft[key] !== applied[key]);
+}
+
 /** The settings with every option the species does not offer switched off. */
 export function offeredOnly(settings: Settings, species: SpeciesInfo | undefined): Settings {
   if (!species) return settings;

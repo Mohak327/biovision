@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NdjsonParser, decodeFloat32, decodeUint8 } from "./api";
 import { linePath, niceTicks } from "./chart";
 import {
-  DEFAULT_SETTINGS, DENSITY_PRESETS, RECEPTOR_COLORS, SIZE_PRESETS, WINDOW_PRESETS, offeredOnly,
+  DEFAULT_SETTINGS, DENSITY_PRESETS, RECEPTOR_COLORS, SIZE_PRESETS, WINDOW_PRESETS, changedSettings, offeredOnly,
   presetLabel, stageLabel,
 } from "./presets";
 
@@ -109,5 +109,21 @@ describe("chart geometry", () => {
   it("draws a path through every finite point and skips the rest", () => {
     const path = linePath([[0, 0], [1, Number.NaN], [2, 4]], (x) => x * 10, (y) => 100 - y);
     expect(path).toBe("M0,100L20,96");
+  });
+});
+
+describe("changedSettings", () => {
+  it("is empty when nothing is waiting to be applied", () => {
+    expect(changedSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS })).toEqual([]);
+  });
+
+  it("lists every setting the draft changed", () => {
+    const draft = { ...DEFAULT_SETTINGS, size_px: 128, noise: !DEFAULT_SETTINGS.noise };
+    expect(changedSettings(draft, DEFAULT_SETTINGS).sort()).toEqual(["noise", "size_px"]);
+  });
+
+  it("counts a setting changed and changed back as unchanged", () => {
+    const back = { ...DEFAULT_SETTINGS, seed: DEFAULT_SETTINGS.seed };
+    expect(changedSettings(back, DEFAULT_SETTINGS)).toEqual([]);
   });
 });
