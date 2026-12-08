@@ -1,4 +1,4 @@
-"""Shared assembly of an eye from parameters. Species files supply the numbers."""
+﻿"""Shared assembly of an eye from parameters. Species files supply the numbers."""
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -271,6 +271,39 @@ def receptor_stages(params: EyeParams, field: VisualField, mosaic: Mosaic) -> li
     ]
 
 
+def rate_stage(params: EyeParams, each):
+    """The firing-rate stage for output cells that each stand for `each` real cells.
+
+    `each` is one number, or one per signal (`foveate`).
+    """
+    if params.spontaneous_hz is None:
+        return LinearRectified(params.rest_hz * each, params.contrast_gain)
+    # Half the real cells are ON and half OFF, and a cell's range is twice its
+    # resting rate: (real_cells / 2) * (2 * rest_hz) is the same swing.
+    return OnOffPair(params.rest_hz * each, params.contrast_gain,
+                     params.spontaneous_hz * each / 2.0)
+
+
+def foveate(pipeline: Pipeline) -> Pipeline:
+    """The eye with cortical magnification of its spike budget (`cortex_e2_deg`).
+
+    Each cortex cell fires for real cells in proportion to the cortex given to
+    its place in the field (`cortical_magnification`), with the same total as
+    without. An eye that states no magnification, or has no cortex, is
+    returned as it is.
+    """
+    params, field = pipeline.metadata["params"], pipeline.field
+    cortex = pipeline.linear_stages[-1]
+    if not params.cortex_e2_deg or cortex.name != "gabor":
+        return pipeline
+    real_cells = cells_per_neuron(params, field, pipeline.metadata["mosaic"],
+                                  pipeline.metadata["cells_per_position"])
+    centre = (field.size_px - 1) / 2.0
+    eccentricity = field.to_deg(np.linalg.norm(cortex.cell_positions - centre, axis=1))
+    each = real_cells * cortical_magnification(eccentricity, params.cortex_e2_deg)
+    return pipeline.replace(rate_stage(params, each))
+
+
 def assemble(name: str, field: VisualField, params: EyeParams,
              description: str, citations: tuple[str, ...], density: float = 1.0,
              neuron_density: float = 1.0) -> Pipeline:
@@ -312,19 +345,7 @@ def assemble(name: str, field: VisualField, params: EyeParams,
                                      density=neuron_density, gains=gains, types=types))
     # One model cell stands for several real cells, and their spikes add.
     real_cells = cells_per_neuron(params, field, mosaic, cells_per_position)
-    each = real_cells
-    if params.cortex_e2_deg and stages[-1].name == "gabor":
-        centre = (size - 1) / 2.0
-        eccentricity = field.to_deg(np.linalg.norm(stages[-1].cell_positions - centre, axis=1))
-        each = real_cells * cortical_magnification(eccentricity, params.cortex_e2_deg)
-    if params.spontaneous_hz is None:
-        rate = LinearRectified(params.rest_hz * each, params.contrast_gain)
-    else:
-        # Half the real cells are ON and half OFF, and a cell's range is twice its
-        # resting rate: (real_cells / 2) * (2 * rest_hz) is the same swing.
-        rate = OnOffPair(params.rest_hz * each, params.contrast_gain,
-                         params.spontaneous_hz * each / 2.0)
-    stages += [rate, PoissonSpikes(DEFAULT_WINDOW_S, params.fano)]
+    stages += [rate_stage(params, real_cells), PoissonSpikes(DEFAULT_WINDOW_S, params.fano)]
     return Pipeline(name, field, tuple(stages), description, citations,
                     {"params": params, "mosaic": mosaic, "cells": cells,
                      "cells_per_position": cells_per_position,

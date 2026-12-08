@@ -1,4 +1,4 @@
-"""The single entry point: encode an image with a species and decode it again."""
+﻿"""The single entry point: encode an image with a species and decode it again."""
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -11,7 +11,7 @@ from .core.field import VisualField
 from .core.metrics import psnr, ssim
 from .core.pipeline import NeuralCode, Pipeline
 from .core.registry import species
-from .species.eye import fixate, lit, normalize, with_rods
+from .species.eye import fixate, foveate, lit, normalize, with_rods
 
 LAM_FLOOR = 1e-4  # regularization when there is no noise
 NOISE_GAIN = 10.0  # lam = LAM_FLOOR + NOISE_GAIN * (noise variance of the linear drive)
@@ -33,6 +33,7 @@ class Settings:
     looks: int = 1
     photons_per_s: float | None = None
     normalized: bool = False
+    foveated: bool = False
 
 
 @dataclass(frozen=True)
@@ -182,7 +183,7 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
         chroma_weight: float = CHROMA_WEIGHT, seed: int = 0,
         density: float = 1.0, neuron_density: float = 1.0, looks: int = 1,
         photons_per_s: float | None = None, normalized: bool = False,
-        on_progress=None) -> RunResult:
+        foveated: bool = False, on_progress=None) -> RunResult:
     """Encode `image` through a species' visual system and reconstruct it.
 
     `image` is any (height, width[, channels]) array; it is centre-cropped and
@@ -211,6 +212,11 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
     cell's gain from the stage's exact inverse and fits the normalized signal
     with those gains, still one linear solve. An eye modelled without it is
     unchanged.
+
+    `foveated=True` gives the cortex the eye's own cortical magnification
+    (`foveate`): cells near the centre of gaze fire for more real cells and
+    those in the periphery for fewer, with the same total. An eye that states
+    none (mouse, fly) is unchanged.
     """
     if window_ms <= 0:
         raise ValueError(f"window_ms must be positive, got {window_ms}")
@@ -229,6 +235,8 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
     original = io.to_square(image, size_px)
     pipeline = build_pipeline(species_name, size_px, float(fov_deg), float(density),
                               float(neuron_density))
+    if foveated:
+        pipeline = foveate(pipeline)
     if normalized:
         pipeline = normalize(pipeline)
     look_s = window_ms / 1000.0 / looks
@@ -275,6 +283,6 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
                         noise, float(lam), chroma_weight, seed, float(density),
                         float(neuron_density), looks,
                         None if photons_per_s is None else float(photons_per_s),
-                        bool(normalized))
+                        bool(normalized), bool(foveated))
     return RunResult(original, reconstructed, pipeline, code, reconstruction,
                      metrics, settings, time.perf_counter() - start)

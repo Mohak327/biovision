@@ -47,7 +47,7 @@ def measure(size, e2s, out):
                 if (size, e2, noise, name) in seen:
                     continue
                 result = run(io.load_sample(name), "human", fov_deg=FOV_DEG, size_px=size,
-                             noise=noise, seed=0)
+                             noise=noise, seed=0, foveated=bool(e2))
                 done.append({"size": size, "e2": e2, "noise": noise, "sample": name,
                              "psnr_db": result.metrics["psnr_db"],
                              "ssim": result.metrics["ssim"],

@@ -1,4 +1,4 @@
-"""Human: three cone types, a fovea, centre-surround retina, V1 simple cells."""
+﻿"""Human: three cone types, a fovea, centre-surround retina, V1 simple cells."""
 from ..core.field import VisualField
 from ..core.pipeline import Pipeline
 from ..core.registry import species
@@ -170,6 +170,11 @@ PARAMS = EyeParams(
     # four looks: 0.1, 0.25 and 0.5 degrees give 31.0, 31.7 and 32.2 dB with
     # real neurons against 30.6 with one look.
     fixation_deg=0.25,
+    # Cortical magnification M(E) = 17.3 / (E + 0.75) mm/deg (Horton & Hoyt
+    # 1991), used only by a foveated run. At 128 px it gains about 7 dB within
+    # 3 degrees of the centre of gaze and costs 2.5 dB over the picture, with
+    # real neurons, so it is off by default.
+    cortex_e2_deg=0.75,
     # The eye cannot focus every wavelength at once: its power changes by about
     # 2 dioptres across the visible spectrum. The chromatic eye of Thibos et al.
     # (1992) gives the refraction, in dioptres relative to 589 nm, as
