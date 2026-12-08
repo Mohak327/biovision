@@ -12,10 +12,11 @@ class LinearRectified(PointwiseStage):
     (`OnOffPair` models the two cells themselves).
     `gain` scales the response so natural images span the firing range.
     The inverse is exact wherever the rate is above zero.
+    `rest_hz` may also be an array, one rate per signal.
     """
 
     def __init__(self, rest_hz: float, gain: float, name: str = "rate"):
-        if rest_hz <= 0 or gain <= 0:
+        if np.any(np.asarray(rest_hz) <= 0) or gain <= 0:
             raise ValueError("rest_hz and gain must be positive")
         self.name = name
         self.rest_hz = rest_hz
@@ -41,13 +42,16 @@ class OnOffPair(PointwiseStage):
     signed signal again: the inverse is exact for every x, and it is linear in
     the two rates, so the decoder still solves one linear system. What the
     spontaneous firing costs is noise, since its spikes are counted too.
+
+    `swing_hz` and `spontaneous_hz` may also be arrays, one value per signal
+    (cells that stand for different numbers of real cells).
     """
 
     def __init__(self, swing_hz: float, gain: float, spontaneous_hz: float = 0.0,
                  name: str = "rate"):
-        if swing_hz <= 0 or gain <= 0:
+        if np.any(np.asarray(swing_hz) <= 0) or gain <= 0:
             raise ValueError("swing_hz and gain must be positive")
-        if spontaneous_hz < 0:
+        if np.any(np.asarray(spontaneous_hz) < 0):
             raise ValueError(f"spontaneous_hz must not be negative, got {spontaneous_hz}")
         self.name = name
         self.swing_hz = swing_hz
@@ -56,7 +60,8 @@ class OnOffPair(PointwiseStage):
 
     def forward(self, x, rng=None):
         drive = self.swing_hz * self.gain * np.asarray(x, dtype=float)
-        return self.spontaneous_hz + np.maximum(np.stack([drive, -drive], axis=-1), 0.0)
+        spontaneous = np.asarray(self.spontaneous_hz)[..., None]  # the same for ON and OFF
+        return spontaneous + np.maximum(np.stack([drive, -drive], axis=-1), 0.0)
 
     def inverse(self, y):
         y = np.asarray(y, dtype=float)

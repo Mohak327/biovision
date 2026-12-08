@@ -162,17 +162,29 @@ class Decoder:
         drive's slope against the count. Where several cells carry one signal
         (an ON and an OFF cell, on the code's last axis), their noise is
         independent and the scaled variances add.
+
+        The slope may differ from signal to signal (cells that stand for
+        different numbers of real cells); each variance is then scaled by its own.
         """
         signals = self.pipeline.out_shape
         cells = code.responses.shape[len(signals):]  # the cells that carry one signal
         n_cells = int(np.prod(cells))
-        probes = np.vstack([np.zeros(n_cells), np.eye(n_cells)]).reshape(n_cells + 1, *cells)
-        drive = self.linear_drive(probes)  # with no spikes, then with one spike in each cell
+        probes = np.zeros((n_cells + 1, *signals, n_cells))
+        for cell in range(n_cells):
+            probes[cell + 1, ..., cell] = 1.0
+        probes = probes.reshape(n_cells + 1, *signals, *cells)
+        # With no spikes, then with one spike in each cell of every signal.
+        drive = np.stack([self.linear_drive(probe) for probe in probes])
         slopes = drive[1:] - drive[0]
         variance = self.pipeline.pointwise_stages[-1].variance(code.responses)
         variance = np.moveaxis(variance.reshape(*signals, n_cells), -1, 0)
-        return float(sum(float(np.mean(of_cell)) * slope**2
-                         for of_cell, slope in zip(variance, slopes)))
+        total = 0.0
+        for of_cell, slope in zip(variance, slopes):
+            if np.all(slope == slope.flat[0]):  # one slope for all: as it always was computed
+                total += float(np.mean(of_cell)) * slope.flat[0] ** 2
+            else:
+                total += float(np.mean(of_cell * slope**2))
+        return float(total)
 
     def decode(self, code: NeuralCode, on_iteration=None) -> Reconstruction:
         """Reconstruct the image. If given, `on_iteration(k, image, residual)` receives the
