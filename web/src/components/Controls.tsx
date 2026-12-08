@@ -105,7 +105,7 @@ export function Controls({ settings, species, onChange }: Props) {
         <summary>
           More about the eye
           {active.length > 0 && (
-            <span className="fold-note"> Â· {active.map((option) => OPTION_NAMES[option]).join(" and ")} on</span>
+            <span className="fold-note"> · {active.map((option) => OPTION_NAMES[option]).join(" and ")} on</span>
           )}
         </summary>
         <Choice
