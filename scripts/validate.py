@@ -33,6 +33,12 @@ CYCLES = (3, 6, 12, 18, 30, 42, 54)
 BLANK_SEED = 1000  # blanks use other seeds than gratings, so the two are independent
 SPECIES = ("human", "mouse", "fly")
 COLOURS = dict(zip(SPECIES, PALETTE))
+# A grating whose reconstruction keeps under 1% of its contrast is not drawn on
+# the sensitivity curve: the ideal observer still finds it, because the solve
+# removes the noise at that frequency as strongly as the signal, but no picture
+# shows it. Under 10% it is drawn open. Resolution is where the transfer falls to 10%.
+TRANSFER_SHOWN = 0.01
+TRANSFER_RESOLVED = 0.1
 
 
 def _write(path: Path, rows: list[dict]) -> None:
@@ -48,15 +54,21 @@ def _read(path: Path) -> list[dict]:
                  for key, value in row.items()} for row in csv.DictReader(file)]
 
 
-def measure_csf(name: str, contrasts, seeds: int) -> None:
-    frequencies = [cycles / FOV_DEG for cycles in CYCLES]
-    rows = []
+def measure_csf(name: str, contrasts, seeds: int, cycles=CYCLES) -> None:
+    """Writes after every run and skips runs already in the file, so it can resume."""
+    frequencies = [count / FOV_DEG for count in cycles]
+    path =OUT / f"C-csf-{name}.csv"
+    rows = _read(path) if path.exists() else []
+    done = {(round(row["cpd"], 6), row["contrast"], int(row["seed"])) for row in rows}
 
     def read_all(picture, cpd_list, contrast, seed):
+        if all((round(cpd, 6), contrast, seed) in done for cpd in cpd_list):
+            return
         result = run(picture, name, fov_deg=FOV_DEG, size_px=SIZE_PX, seed=seed)
         for cpd in cpd_list:
             rows.append({"species": name, "cpd": cpd, "contrast": contrast, "seed": seed,
                          "read": grating_contrast(result.reconstructed, FOV_DEG, cpd)})
+        _write(path, rows)
         print(f"{name} contrast {contrast:g} seed {seed} {result.runtime_s:.1f} s", flush=True)
 
     for seed in range(BLANK_SEED, BLANK_SEED + 2 * seeds):
@@ -65,14 +77,18 @@ def measure_csf(name: str, contrasts, seeds: int) -> None:
         for contrast in contrasts:
             for seed in range(seeds):
                 read_all(grating(SIZE_PX, FOV_DEG, cpd, contrast), [cpd], contrast, seed)
-        _write(OUT / f"C-csf-{name}.csv", rows)
 
 
 def measure_information(names) -> None:
-    totals, bands = [], []
+    """Writes after every run and skips runs already in the files, so it can resume."""
+    paths = OUT / "C-information.csv", OUT / "C-information-bands.csv"
+    totals, bands = ([_read(path) for path in paths] if paths[0].exists() else ([], []))
+    done = {(row["species"], row["sample"], row["neurons_kind"]) for row in totals}
     for name in names:
         for sample in io.sample_names():
             for kind, noise in (("real", True), ("ideal", False)):
+                if (name, sample, kind) in done:
+                    continue
                 result = run(io.load_sample(sample), name, fov_deg=FOV_DEG, size_px=SIZE_PX,
                              noise=noise, seed=0)
                 cpd, bits = information_bits(result.original, result.reconstructed, FOV_DEG)
@@ -86,10 +102,10 @@ def measure_information(names) -> None:
                                "sampling_limit_cpd": sampling_limit_cpd(result)})
                 bands += [{"species": name, "sample": sample, "neurons_kind": kind,
                            "cpd": f, "bits": b} for f, b in zip(cpd, bits)]
+                _write(paths[0], totals)
+                _write(paths[1], bands)
                 print(f"{name} {sample} {kind}: {bits.sum():.0f} bits, {spikes:.0f} spikes",
                       flush=True)
-    _write(OUT / "C-information.csv", totals)
-    _write(OUT / "C-information-bands.csv", bands)
 
 
 def summarize_csf() -> list[dict]:
@@ -125,12 +141,31 @@ def human_csf_shape(cpd):
 
 
 def plot_csf(summary: list[dict]) -> None:
-    figure, axes = new_figure(1, 1, width=7.0, height=4.2)
-    axis = axes[0, 0]
+    figure, axes = new_figure(1, 2, width=11.0, height=4.4)
+    axis, right = axes[0]
     nyquist = SIZE_PX / (2.0 * FOV_DEG)
-    axis.axvspan(nyquist, 100, color="0.92", lw=0)
+    for panel in axes[0]:
+        panel.axvspan(nyquist, 100, color="0.92", lw=0)
+        panel.set_xscale("log")
+        panel.set_xlabel("spatial frequency (cycles/degree)")
     axis.text(nyquist * 1.1, 1.3, "beyond the 128 px picture\n(Nyquist 1.07 c/deg)",
               fontsize=7, color="0.4")
+    for name, limit in (("mouse", 0.5), ("fly", 0.1)):
+        right.axvline(limit, color=COLOURS[name], ls=":", lw=1)
+    for name in SPECIES:
+        points = [row for row in summary if row["species"] == name]
+        if points:
+            right.plot([row["cpd"] for row in points],
+                       [max(row["transfer"], 1e-6) for row in points],
+                       marker="o", color=COLOURS[name], label=name)
+    right.axhline(TRANSFER_SHOWN, color="0.5", lw=0.8, ls="--")
+    right.axhline(TRANSFER_RESOLVED, color="0.5", lw=0.8)
+    right.set_yscale("log")
+    right.set_xlim(0.03, 2)
+    right.set_ylim(1e-5, 2)
+    right.set_ylabel("reconstructed contrast / stimulus contrast")
+    right.set_title("Contrast transfer (dotted: receptor Nyquist limit)")
+    right.legend(fontsize=7, loc="lower left")
     f = np.geomspace(0.03, 60, 200)
     axis.plot(f, human_csf_shape(f), color=COLOURS["human"], ls=":", lw=1.2,
               label="human, published shape (peak 3-5 c/deg, cutoff ~50)")
@@ -141,18 +176,22 @@ def plot_csf(summary: list[dict]) -> None:
     axis.plot([0.1], [1.0], marker="v", ms=9, color=COLOURS["fly"], ls="none",
               label="fly sampling limit, 5 deg ommatidia (Land 1997)")
     for name in SPECIES:
-        points = [row for row in summary if row["species"] == name]
+        points = [row for row in summary if row["species"] == name
+                  and row["transfer"] >= TRANSFER_SHOWN]
         if points:
             axis.plot([row["cpd"] for row in points], [row["sensitivity"] for row in points],
-                      marker="o", color=COLOURS[name], label=f"{name}, model (d' = 1)")
-    axis.set_xscale("log")
+                      color=COLOURS[name], label=f"{name}, model (d' = 1)")
+            for row in points:
+                resolved = row["transfer"] >= TRANSFER_RESOLVED
+                axis.plot(row["cpd"], row["sensitivity"], marker="o", color=COLOURS[name],
+                          mfc=COLOURS[name] if resolved else "white")
     axis.set_yscale("log")
     axis.set_xlim(0.03, 60)
     axis.set_ylim(0.8, 3000)
-    axis.set_xlabel("spatial frequency (cycles/degree)")
     axis.set_ylabel("contrast sensitivity (1 / threshold contrast)")
-    axis.set_title("Contrast sensitivity of the reconstruction, 100 ms of spikes, 128 px over 60 deg")
-    axis.legend(fontsize=7, loc="upper right")
+    axis.set_title("Ideal observer on the reconstruction, 100 ms of spikes\n"
+                   "(open: under 10% of the contrast reconstructed)")
+    axis.legend(fontsize=6.5, loc="upper right")
     figure.savefig(OUT / "C-csf.png")
 
 
@@ -185,7 +224,7 @@ def plot_information() -> None:
                                                       "(Borst & Theunissen 1999)")
     right.bar(names, values, yerr=spread, color=[COLOURS[name] for name in names])
     for index, value in enumerate(values):
-        right.text(index, value, f"{value:.2f}", ha="center", va="bottom", fontsize=8)
+        right.text(index, value, f"{value:.2g}", ha="center", va="bottom", fontsize=8)
     right.set_ylabel("bits per spike (lower bound)")
     right.set_yscale("log")
     right.set_title("Bits per spike, 100 ms, real neurons")
@@ -199,11 +238,13 @@ def main() -> None:
     parser.add_argument("--species", nargs="+", default=list(SPECIES))
     parser.add_argument("--seeds", type=int, default=8, help="noise seeds per grating")
     parser.add_argument("--contrasts", type=float, nargs="+", default=[0.02, 0.05, 0.1, 0.2])
+    parser.add_argument("--cycles", type=int, nargs="+", default=list(CYCLES),
+                        help="grating cycles across the 60 degree field")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.step == "csf":
         for name in args.species:
-            measure_csf(name, args.contrasts, args.seeds)
+            measure_csf(name, args.contrasts, args.seeds, args.cycles)
     elif args.step == "info":
         measure_information(args.species)
     else:
