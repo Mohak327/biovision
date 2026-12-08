@@ -148,7 +148,7 @@ def plot_csf(summary: list[dict]) -> None:
         panel.axvspan(nyquist, 100, color="0.92", lw=0)
         panel.set_xscale("log")
         panel.set_xlabel("spatial frequency (cycles/degree)")
-    axis.text(nyquist * 1.1, 1.3, "beyond the 128 px picture\n(Nyquist 1.07 c/deg)",
+    axis.text(nyquist * 1.1, 8000, "beyond the 128 px picture\n(Nyquist 1.07 c/deg)",
               fontsize=7, color="0.4")
     for name, limit in (("mouse", 0.5), ("fly", 0.1)):
         right.axvline(limit, color=COLOURS[name], ls=":", lw=1)
@@ -187,11 +187,11 @@ def plot_csf(summary: list[dict]) -> None:
                           mfc=COLOURS[name] if resolved else "white")
     axis.set_yscale("log")
     axis.set_xlim(0.03, 60)
-    axis.set_ylim(0.8, 3000)
+    axis.set_ylim(0.8, 30000)
     axis.set_ylabel("contrast sensitivity (1 / threshold contrast)")
     axis.set_title("Ideal observer on the reconstruction, 100 ms of spikes\n"
                    "(open: under 10% of the contrast reconstructed)")
-    axis.legend(fontsize=6.5, loc="upper right")
+    axis.legend(fontsize=6.5, loc="lower right", frameon=True, framealpha=0.9)
     figure.savefig(OUT / "C-csf.png")
 
 
