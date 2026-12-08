@@ -10,7 +10,7 @@ from ..stages.gabor import gabor_bank
 from ..stages.movement import EyeShifts, PerLook, look_offsets
 from ..stages.mosaic import (Mosaic, all_types_at, assign_types, foveated_lattice,
                              hex_lattice, mosaic_sampling, retype_inside, square_lattice)
-from ..stages.nonlinearity import LinearRectified, OnOffPair
+from ..stages.nonlinearity import DivisiveNormalization, LinearRectified, OnOffPair
 from ..stages.optics import OpticalBlur, defocus_sigma_deg
 from ..stages.photons import PhotonCatch
 from ..stages.receptive import RetinaClass, center_surround, opponent_retina, rod_pathway
@@ -42,6 +42,22 @@ class Rods:
     # How far out of focus the rods' light is, in dioptres; used only by an eye
     # that gives `chromatic_defocus_d` for its other receptor types.
     defocus_d: float = 0.0
+
+
+@dataclass(frozen=True)
+class Normalization:
+    """Contrast gain control on the eye's output cells (`DivisiveNormalization`).
+
+    Each cell's signal is divided by the activity of the cells whose receptive
+    fields overlap its own. Used only in a run that asks for it (`normalize`).
+    """
+
+    # The pool (mean |signal| of the overlapping cells) of a natural picture at
+    # full contrast, where the gain is 1: measured on the bundled samples.
+    typical_pool: float
+    # The pool, as a fraction of `typical_pool`, at which the gain is half its
+    # most, (1 + semi_saturation) / semi_saturation (reached with no contrast).
+    semi_saturation: float
 
 
 @dataclass(frozen=True)
@@ -102,6 +118,9 @@ class EyeParams:
     # The eye's rods, which work only when the run has a light level (`with_rods`).
     # None = an eye modelled without rods.
     rods: Rods | None = None
+    # Contrast gain control on the output cells, used only in a run that asks
+    # for it (`normalize`). None = an eye modelled without it.
+    normalization: Normalization | None = None
 
 
 def local_spacing_px(params: EyeParams, field: VisualField, positions: np.ndarray,
@@ -319,6 +338,20 @@ def fixate(pipeline: Pipeline, looks: int) -> Pipeline:
     stages = [EyeShifts(offsets, channels, size)]
     stages += [PerLook(stage, looks) for stage in pipeline.linear_stages]
     return replace(pipeline, stages=(*stages, *pipeline.pointwise_stages))
+
+
+def normalize(pipeline: Pipeline) -> Pipeline:
+    """The eye with contrast gain control on its output cells (`Normalization`).
+
+    A `DivisiveNormalization` stage goes between the last linear stage and the
+    rate stage. An eye modelled without normalization is returned as it is.
+    """
+    settings = pipeline.metadata["params"].normalization
+    if settings is None:
+        return pipeline
+    linear, pointwise = pipeline.linear_stages, pipeline.pointwise_stages
+    stage = DivisiveNormalization(linear[-1], settings.typical_pool, settings.semi_saturation)
+    return replace(pipeline, stages=(*linear, stage, *pointwise))
 
 
 def rod_share(rods: Rods, photons_per_s: float) -> float:

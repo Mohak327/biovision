@@ -11,7 +11,7 @@ from .core.field import VisualField
 from .core.metrics import psnr, ssim
 from .core.pipeline import NeuralCode, Pipeline
 from .core.registry import species
-from .species.eye import fixate, lit, with_rods
+from .species.eye import fixate, lit, normalize, with_rods
 
 LAM_FLOOR = 1e-4  # regularization when there is no noise
 NOISE_GAIN = 10.0  # lam = LAM_FLOOR + NOISE_GAIN * (noise variance of the linear drive)
@@ -32,6 +32,7 @@ class Settings:
     neuron_density: float
     looks: int = 1
     photons_per_s: float | None = None
+    normalized: bool = False
 
 
 @dataclass(frozen=True)
@@ -85,8 +86,9 @@ def stage_plots(pipeline: Pipeline, code: NeuralCode) -> dict[str, dict]:
     kind of cell), and how many cells fall in each interval of that range
     (`cells`). The spike stage: a histogram of the counts its cells fired.
     """
-    rate_stage, spike_stage = pipeline.pointwise_stages[0], pipeline.pointwise_stages[-1]
-    drive = np.asarray(code.intermediates[pipeline.linear_stages[-1].name], dtype=float).ravel()
+    rate_stage, spike_stage = pipeline.pointwise_stages[-2:]
+    before_rate = pipeline.stages[pipeline.stages.index(rate_stage) - 1]
+    drive = np.asarray(code.intermediates[before_rate.name], dtype=float).ravel()
     reach = float(np.max(np.abs(np.percentile(drive, (0.5, 99.5))))) or 1.0
     response = np.linspace(-reach, reach, PLOT_POINTS)
     rates = np.asarray(rate_stage.forward(response), dtype=float).reshape(PLOT_POINTS, -1)
@@ -179,7 +181,8 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
         window_ms: float = 100.0, noise: bool = True, lam: float | None = None,
         chroma_weight: float = CHROMA_WEIGHT, seed: int = 0,
         density: float = 1.0, neuron_density: float = 1.0, looks: int = 1,
-        photons_per_s: float | None = None, on_progress=None) -> RunResult:
+        photons_per_s: float | None = None, normalized: bool = False,
+        on_progress=None) -> RunResult:
     """Encode `image` through a species' visual system and reconstruct it.
 
     `image` is any (height, width[, channels]) array; it is centre-cropped and
@@ -201,6 +204,13 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
     An eye that has rods uses them at a light level, as far as that light leaves
     them unsaturated (`with_rods`): for the human eye, from about 1e4 down.
     `noise=False` gives the noise-free code, with neither spike nor photon noise.
+
+    `normalized=True` gives the eye contrast gain control (`normalize`): each
+    output cell's signal is divided by the activity of the cells overlapping
+    it, so a faint picture drives the cells harder. The decoder reads each
+    cell's gain from the stage's exact inverse and fits the normalized signal
+    with those gains, still one linear solve. An eye modelled without it is
+    unchanged.
     """
     if window_ms <= 0:
         raise ValueError(f"window_ms must be positive, got {window_ms}")
@@ -219,6 +229,8 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
     original = io.to_square(image, size_px)
     pipeline = build_pipeline(species_name, size_px, float(fov_deg), float(density),
                               float(neuron_density))
+    if normalized:
+        pipeline = normalize(pipeline)
     look_s = window_ms / 1000.0 / looks
     if photons_per_s is not None:
         pipeline = lit(with_rods(pipeline, photons_per_s), photons_per_s, look_s)
@@ -262,6 +274,7 @@ def run(image, species_name: str, *, fov_deg: float = 60.0, size_px: int = 128,
     settings = Settings(species_name, float(fov_deg), size_px, float(window_ms),
                         noise, float(lam), chroma_weight, seed, float(density),
                         float(neuron_density), looks,
-                        None if photons_per_s is None else float(photons_per_s))
+                        None if photons_per_s is None else float(photons_per_s),
+                        bool(normalized))
     return RunResult(original, reconstructed, pipeline, code, reconstruction,
                      metrics, settings, time.perf_counter() - start)

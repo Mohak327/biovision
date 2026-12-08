@@ -40,3 +40,17 @@ class PointwiseStage(Stage):
 
     @abstractmethod
     def inverse(self, y: np.ndarray) -> np.ndarray: ...
+
+
+class PooledStage(PointwiseStage):
+    """A pointwise stage whose output at each signal also depends on a pool of others.
+
+    Its inverse is exact but not elementwise: it takes the whole code, with
+    the signals on its last axes and any looks before them. Only the first
+    pointwise stage may be pooled; the stages after it are elementwise.
+    """
+
+    @abstractmethod
+    def inverse_slope(self, y: np.ndarray) -> np.ndarray:
+        """For each signal, how far the input recovered from `y` moves per unit
+        change of that signal's output alone, with the pool held fixed."""
