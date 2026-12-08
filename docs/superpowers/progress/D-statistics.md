@@ -6,7 +6,7 @@ Branch `statistics-D`. The model and its defaults are not changed.
 
 - [x] Read AGENTS.md, the swarm log, `scripts/benchmark.py`, `io.py`
 - [x] `channel_psnr` in `core/metrics.py`, test first
-- [ ] `scripts/statistics.py`: runs to `results/presentation/D-runs.csv`, written row by row
+- [x] `scripts/statistics.py`: runs to `results/presentation/D-runs.csv`, written row by row
 - [ ] Runs: mouse and fly, then human
 - [ ] Summary `D-summary.csv`, bootstrap CIs, per-channel PSNR, paired comparisons
 - [ ] Figures `D-psnr.png`, `D-channels.png`, `D-grid.png`
@@ -26,3 +26,15 @@ Branch `statistics-D`. The model and its defaults are not changed.
   centre-crops and resizes with `io.to_square`.
 - **Per-channel PSNR** is a library helper (`channel_psnr`) because both the
   script and any later figure need it.
+- **Ideal neurons are deterministic.** Checked: mouse and fly on coffee with
+  `noise=False`, seeds 0 and 3, give bit-identical reconstructions (the seed
+  only feeds the spike generator, which `noise=False` never makes). So one
+  ideal run per picture.
+- **Statistics.** The unit is the picture: each picture's real-neuron score
+  is its mean over seeds, and the 95% interval is a percentile bootstrap of
+  the mean over pictures (10,000 resamples, generator seed 0). With 8
+  pictures the interval is approximate and somewhat narrow. The seed-to-seed
+  SD is pooled over pictures (root of the mean within-picture variance).
+  Comparisons across species are paired by picture.
+- **Red channel.** Besides PSNR per channel, `red_share` is the share of the
+  squared error that lies in the red channel (1/3 if the error were even).
