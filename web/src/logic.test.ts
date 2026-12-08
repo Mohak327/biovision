@@ -14,6 +14,13 @@ describe("species options", () => {
   it("are off by default", () => {
     expect(DEFAULT_SETTINGS.foveated).toBe(false);
     expect(DEFAULT_SETTINGS.normalized).toBe(false);
+    expect(DEFAULT_SETTINGS.opsin_gradient).toBe(false);
+  });
+
+  it("keep the mouse's gradient for the mouse and drop it for the human", () => {
+    const on = { ...DEFAULT_SETTINGS, opsin_gradient: true };
+    expect(offeredOnly({ ...on, species: "mouse" }, eye("mouse", ["opsin_gradient"])).opsin_gradient).toBe(true);
+    expect(offeredOnly(on, eye("human", ["foveated", "normalized"])).opsin_gradient).toBe(false);
   });
 
   it("are switched off for a species that does not offer them", () => {

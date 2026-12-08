@@ -48,9 +48,10 @@ export const DEFAULT_SETTINGS: Settings = {
   neuron_density: 1,
   foveated: false,
   normalized: false,
+  opsin_gradient: false,
 };
 
-const RUN_OPTIONS: RunOption[] = ["foveated", "normalized"];
+const RUN_OPTIONS: RunOption[] = ["foveated", "normalized", "opsin_gradient"];
 
 /** The settings with every option the species does not offer switched off. */
 export function offeredOnly(settings: Settings, species: SpeciesInfo | undefined): Settings {

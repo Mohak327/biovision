@@ -42,10 +42,18 @@ def test_species_lists_every_registered_species():
 
 def test_each_species_lists_only_the_run_options_its_eye_states():
     options = {item["name"]: item["options"] for item in client.get("/api/species").json()}
-    assert options == {"fly": [], "human": ["foveated", "normalized"], "mouse": []}
+    assert options == {"fly": [], "human": ["foveated", "normalized"], "mouse": ["opsin_gradient"]}
 
 
-@pytest.mark.parametrize("option", ["foveated", "normalized"])
+def test_a_mouse_run_takes_the_mouse_option_and_a_human_run_refuses_it():
+    mouse = {"species": "mouse", "size_px": 32, "opsin_gradient": True}
+    result = events(client.post("/api/runs", data=form(mouse, sample="astronaut")))[-1]
+    assert result["type"] == "result" and result["settings"]["opsin_gradient"] is True
+    human = {"species": "human", "size_px": 32, "opsin_gradient": True}
+    assert client.post("/api/runs", data=form(human, sample="astronaut")).status_code == 400
+
+
+@pytest.mark.parametrize("option", ["foveated", "normalized", "opsin_gradient"])
 def test_an_option_the_species_does_not_state_is_refused(option):
     response = client.post("/api/runs", data=form({**FLY, option: True}, sample="astronaut"))
     assert response.status_code == 400

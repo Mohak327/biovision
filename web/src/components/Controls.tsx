@@ -1,6 +1,6 @@
 // Named choices instead of raw sliders, grouped by the part of the eye they change.
 import { useId } from "react";
-import type { Settings, SpeciesInfo } from "../api";
+import type { RunOption, Settings, SpeciesInfo } from "../api";
 import {
   DENSITY_PRESETS, FOV_PRESETS, NEURON_PRESETS, type Preset, SIZE_PRESETS, WINDOW_PRESETS,
   capitalised,
@@ -60,14 +60,21 @@ const NORMALIZATION_PRESETS: Preset[] = [
   { value: 1, label: "on", hint: "each cell is divided by its neighbours' activity, so faint pictures drive it harder" },
 ];
 
-const OPTION_NAMES: Record<string, string> = { foveated: "foveation", normalized: "normalization" };
+const GRADIENT_PRESETS: Preset[] = [
+  { value: 0, label: "off", hint: "UV and green cones are mixed evenly across the eye" },
+  { value: 1, label: "on", hint: "UV cones look at the sky above the horizon, green cones at the ground below it" },
+];
+
+const OPTION_NAMES: Record<RunOption, string> = {
+  foveated: "foveation", normalized: "normalization", opsin_gradient: "opsin gradient",
+};
 
 export function Controls({ settings, species, onChange }: Props) {
   const lamId = useId();
   const seedId = useId();
   const manual = settings.lam !== null;
-  const offered = species?.options ?? [];
-  const active = offered.filter((option) => settings[option as "foveated" | "normalized"]);
+  const offered = (species?.options ?? []) as RunOption[];
+  const active = offered.filter((option) => settings[option]);
   return (
     <form className="controls" onSubmit={(event) => event.preventDefault()}>
       <h2>Change the eye</h2>
@@ -130,6 +137,14 @@ export function Controls({ settings, species, onChange }: Props) {
             presets={NORMALIZATION_PRESETS}
             value={settings.normalized ? 1 : 0}
             onChange={(value) => onChange({ normalized: value === 1 })}
+          />
+        )}
+        {offered.includes("opsin_gradient") && (
+          <Choice
+            legend="Opsin gradient"
+            presets={GRADIENT_PRESETS}
+            value={settings.opsin_gradient ? 1 : 0}
+            onChange={(value) => onChange({ opsin_gradient: value === 1 })}
           />
         )}
         <label className="field">

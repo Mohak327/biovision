@@ -12,9 +12,10 @@ export type Settings = {
   neuron_density: number;
   foveated: boolean; // offered only by a species whose eye states it (SpeciesInfo.options)
   normalized: boolean;
+  opsin_gradient: boolean;
 };
 
-export type RunOption = "foveated" | "normalized";
+export type RunOption = "foveated" | "normalized" | "opsin_gradient";
 
 export type ImageSource = { kind: "sample"; name: string } | { kind: "file"; file: File };
 

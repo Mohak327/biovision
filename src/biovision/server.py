@@ -60,6 +60,7 @@ class Settings(BaseModel):
     photons_per_s: float | None = Field(None, gt=0)
     foveated: bool = False
     normalized: bool = False
+    opsin_gradient: bool = False
 
     def run_options(self) -> dict:
         return self.model_dump(exclude={"species"})
@@ -78,7 +79,7 @@ def _parse_settings(text: str) -> Settings:
         known = ", ".join(species.names())
         raise HTTPException(400, f"unknown species '{settings.species}'; registered: {known}")
     offered = _species_info(settings.species)["options"]
-    for option in ("foveated", "normalized"):
+    for option in ("foveated", "normalized", "opsin_gradient"):
         if getattr(settings, option) and option not in offered:
             raise HTTPException(400, f"the {settings.species} eye has no '{option}' option")
     return settings

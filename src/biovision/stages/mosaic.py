@@ -77,6 +77,26 @@ def assign_types(n: int, fractions, rng: np.random.Generator) -> np.ndarray:
     return rng.choice(len(fractions), size=n, p=fractions / fractions.sum())
 
 
+def graded_fractions(elevation_deg, above, below, width_deg: float) -> np.ndarray:
+    """Receptor shares at each elevation, blended from `below` to `above` the horizon.
+
+    The blend is logistic in elevation with scale `width_deg`: half way at the
+    horizon (elevation 0), and within 2% of either end 4 widths away.
+    Returns one row of shares per elevation, each summing to 1.
+    """
+    above = np.asarray(above, dtype=float) / np.sum(above)
+    below = np.asarray(below, dtype=float) / np.sum(below)
+    weight = 1.0 / (1.0 + np.exp(-np.asarray(elevation_deg, dtype=float) / width_deg))
+    return below + weight[:, None] * (above - below)
+
+
+def assign_types_each(fractions: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """A random receptor type for each row of `fractions`, drawn with that row's shares."""
+    fractions = np.asarray(fractions, dtype=float)
+    cumulative = np.cumsum(fractions / fractions.sum(axis=1, keepdims=True), axis=1)
+    return np.sum(rng.random(len(fractions))[:, None] >= cumulative[:, :-1], axis=1)
+
+
 def retype_inside(types: np.ndarray, eccentricity: np.ndarray, absent_within,
                   fractions, rng: np.random.Generator) -> np.ndarray:
     """Receptor types with none of a type closer to the centre than its radius.

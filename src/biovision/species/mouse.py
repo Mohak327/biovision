@@ -2,7 +2,7 @@
 from ..core.field import VisualField
 from ..core.pipeline import Pipeline
 from ..core.registry import species
-from .eye import EyeParams, assemble
+from .eye import EyeParams, OpsinGradient, assemble
 
 DESCRIPTION = (
     "Mice see with about a hundred times less acuity than humans: roughly half a "
@@ -22,7 +22,26 @@ CITATIONS = (
     "mouse retina. Vis Neurosci 10:31-39.",
     "Sakatani T, Isa T (2007). Quantitative analysis of spontaneous saccade-like rapid "
     "eye movements in C57BL/6 mice. Neurosci Res 58:324-331.",
+    "Szel A, Rohlich P, Caffe AR, Juliusson B, Aguirre G, Van Veen T (1992). Unique "
+    "topographic separation of two spectral classes of cones in the mouse retina. "
+    "J Comp Neurol 325:327-342.",
+    "Applebury ML, Antoch MP, Baxter LC, et al. (2000). The murine cone photoreceptor: "
+    "a single cone type expresses both S and M opsins with retinal spatial patterning. "
+    "Neuron 27:513-523.",
+    "Baden T, Schubert T, Chang L, et al. (2013). A tale of two retinal domains: "
+    "near-optimal sampling of achromatic contrasts in natural scenes through "
+    "asymmetric photoreceptor distribution. Neuron 80:1206-1217.",
 )
+
+# The opsin gradient (Szel et al. 1992; Applebury et al. 2000; Baden et al.
+# 2013). The ventral retina, which sees the sky above the horizon, has cones
+# that are mostly UV-sensitive (S opsin, many co-expressing M); the dorsal
+# retina, which sees the ground, has mostly M cones and a few true UV cones.
+# A cone that co-expresses both is counted here by the opsin that dominates.
+# The shares (0.9 and 0.05 UV) and the 10 degree width of the change are
+# estimates read from those papers' maps, not fitted values. Used only by a
+# graded run; off by default.
+OPSIN_GRADIENT = OpsinGradient(above=(0.9, 0.1), below=(0.05, 0.95), width_deg=10.0)
 
 PARAMS = EyeParams(
     receptor_names=("UV", "M"),
@@ -51,6 +70,7 @@ PARAMS = EyeParams(
     # a source. Measured at 128 px, five seeds: 0, 1 and 5 spikes/s give 14.20,
     # 14.12 and 14.05 dB with real neurons, against 12.89 with one cell.
     spontaneous_hz=1.0,
+    opsin_gradient=OPSIN_GRADIENT,
 )
 
 

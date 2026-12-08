@@ -8,8 +8,9 @@ from ..core.pipeline import Pipeline
 from ..stages.color import ColorProjection
 from ..stages.gabor import cortical_magnification, gabor_bank
 from ..stages.movement import EyeShifts, PerLook, look_offsets
-from ..stages.mosaic import (Mosaic, all_types_at, assign_types, foveated_lattice,
-                             hex_lattice, mosaic_sampling, retype_inside, square_lattice)
+from ..stages.mosaic import (Mosaic, all_types_at, assign_types, assign_types_each,
+                             foveated_lattice, graded_fractions, hex_lattice, mosaic_sampling,
+                             retype_inside, square_lattice)
 from ..stages.nonlinearity import DivisiveNormalization, LinearRectified, OnOffPair
 from ..stages.optics import OpticalBlur, defocus_sigma_deg
 from ..stages.photons import PhotonCatch
@@ -42,6 +43,20 @@ class Rods:
     # How far out of focus the rods' light is, in dioptres; used only by an eye
     # that gives `chromatic_defocus_d` for its other receptor types.
     defocus_d: float = 0.0
+
+
+@dataclass(frozen=True)
+class OpsinGradient:
+    """Receptor shares that change with elevation in the field (`graded_fractions`).
+
+    `above` and `below` are the shares of each receptor type far above and far
+    below the horizon (the centre row of the picture); `width_deg` is how
+    gradually one turns into the other. Used only by a graded run (`grade`).
+    """
+
+    above: tuple[float, ...]
+    below: tuple[float, ...]
+    width_deg: float
 
 
 @dataclass(frozen=True)
@@ -126,6 +141,9 @@ class EyeParams:
     # Contrast gain control on the output cells, used only in a run that asks
     # for it (`normalize`). None = an eye modelled without it.
     normalization: Normalization | None = None
+    # How the receptor types' shares change with elevation; None = the same
+    # everywhere. Applied only in a run that asks for it (`grade`).
+    opsin_gradient: OpsinGradient | None = None
 
 
 def local_spacing_px(params: EyeParams, field: VisualField, positions: np.ndarray,
@@ -138,8 +156,8 @@ def local_spacing_px(params: EyeParams, field: VisualField, positions: np.ndarra
     return true_spacing * (1.0 + eccentricity / field.to_px(params.e2_deg))
 
 
-def build_mosaic(params: EyeParams, field: VisualField,
-                 density: float = 1.0) -> tuple[Mosaic, float]:
+def build_mosaic(params: EyeParams, field: VisualField, density: float = 1.0,
+                 graded: bool = False) -> tuple[Mosaic, float]:
     """Receptor positions and types at this image resolution, and cells per position.
 
     Where the eye's receptors are smaller than a pixel, many receptors of every
@@ -156,6 +174,9 @@ def build_mosaic(params: EyeParams, field: VisualField,
 
     `density` multiplies the number of receptors per unit area, so the spacing
     shrinks by its square root. 1 is the real animal.
+
+    With `graded` and an `opsin_gradient`, a single receptor's type is drawn
+    with the shares at its elevation (row 0 is the top of the field).
     """
     if density <= 0:
         raise ValueError(f"density must be positive, got {density}")
@@ -182,7 +203,13 @@ def build_mosaic(params: EyeParams, field: VisualField,
     dense = local_spacing < MIN_SPACING_PX
     shared = all_types_at(positions[dense], n_types)
     single = positions[~dense]
-    single_types = assign_types(len(single), params.type_fractions, rng)
+    gradient = params.opsin_gradient if graded else None
+    if gradient is None:
+        single_types = assign_types(len(single), params.type_fractions, rng)
+    else:
+        elevation = field.to_deg((size - 1) / 2.0 - single[:, 0])
+        single_types = assign_types_each(
+            graded_fractions(elevation, gradient.above, gradient.below, gradient.width_deg), rng)
     if params.absent_within_deg:
         if len(params.absent_within_deg) != n_types:
             raise ValueError("absent_within_deg needs one value per receptor type")
@@ -282,7 +309,25 @@ def run_options(params: EyeParams) -> tuple[str, ...]:
         options.append("foveated")
     if params.normalization is not None:
         options.append("normalized")
+    if params.opsin_gradient is not None:
+        options.append("opsin_gradient")
     return tuple(options)
+
+
+def grade(pipeline: Pipeline) -> Pipeline:
+    """The eye rebuilt with its opsin gradient (`OpsinGradient`).
+
+    The receptors keep their places; each one's type is drawn with the shares
+    at its elevation, and the retina and cortex are built on that mosaic, as
+    cells pool only their own type. An eye that states no gradient is
+    returned as it is.
+    """
+    params = pipeline.metadata["params"]
+    if params.opsin_gradient is None:
+        return pipeline
+    return assemble(pipeline.name, pipeline.field, params, pipeline.description,
+                    pipeline.citations, pipeline.metadata["density"],
+                    pipeline.metadata["neuron_density"], graded=True)
 
 
 def rate_stage(params: EyeParams, each):
@@ -320,8 +365,10 @@ def foveate(pipeline: Pipeline) -> Pipeline:
 
 def assemble(name: str, field: VisualField, params: EyeParams,
              description: str, citations: tuple[str, ...], density: float = 1.0,
-             neuron_density: float = 1.0) -> Pipeline:
+             neuron_density: float = 1.0, graded: bool = False) -> Pipeline:
     """Optics, mosaic, retina, optional cortex, then rate and spikes.
+
+    `graded` builds the mosaic with the eye's opsin gradient (`grade`).
 
     `density` scales the receptors per unit area and `neuron_density` the
     cortex cells per unit area. 1 is the real animal for both.
@@ -332,7 +379,7 @@ def assemble(name: str, field: VisualField, params: EyeParams,
     n_types = len(params.receptor_names)
     if params.transmission and len(params.transmission) != n_types:
         raise ValueError("transmission needs one value per receptor type")
-    mosaic, cells_per_position = build_mosaic(params, field, density)
+    mosaic, cells_per_position = build_mosaic(params, field, density, graded)
     sigma_center = field.to_px(params.center_sigma_deg)
     sigma_surround = max(field.to_px(params.surround_sigma_deg), 2 * MIN_SIGMA_PX)
     if params.retina_classes:
