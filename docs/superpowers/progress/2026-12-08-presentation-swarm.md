@@ -12,8 +12,8 @@ time measured during the swarm is inflated; PSNR and SSIM are not affected.
 | ID | Workstream | Roadmap phase | Status | Log |
 |---|---|---|---|---|
 | A | Foveation: cortical magnification of the spike budget, measured at 128 px | 7 | **merged** (off by default) | `A-foveation.md` |
-| B | Divisive normalization with an iterative decoder, off by default; then complex cells if time allows | 4, then 11 | running | `B-nonlinear.md` |
-| C | Validation against psychophysics: contrast sensitivity, and bits per spike | new | running | `C-validation.md` |
+| B | Divisive normalization, off by default (`run(normalized=True)`); complex cells skipped | 4 (11 skipped) | **merged** (off by default) | `B-nonlinear.md` |
+| C | Validation against psychophysics: contrast sensitivity, and bits per spike | new | **merged** | `C-validation.md` |
 | D | Statistics: every colour sample, several seeds, three species, confidence intervals | new | **merged** | `D-statistics.md` |
 | E | Slides and figures from A to D | new | waiting for A to D | |
 
@@ -86,6 +86,38 @@ narrow-field calibration.
   branch, it fails with 2 threads and passes with the default. A pinned
   value that depends on the thread count, not a code fault.
 
+- 2026-12-08, check 7: C and B finished and were merged. B conflicted with
+  A in `Decoder.noise_variance`: A probes every signal (a slope per signal),
+  B undoes only the elementwise stages after a pooled stage. Both kept: A's
+  probes passed through B's elementwise undo. Foveation, normalization,
+  decoder and opponency tests pass together (61). B loosened its own
+  ideal-neuron test to "within 1 dB of the default" (29.77 against
+  30.23 dB at 32 px); the owner accepted this. No existing test was loosened.
+
+## Status of every roadmap phase (audit document numbering)
+
+| Phase | Piece | Status | Default |
+|---|---|---|---|
+| 1 | Cone opponency, gains | Done before | On |
+| 2, 2b | Multi-scale pooling | Done before | On |
+| 3 | Fixational eye movements | Done before | Off (`looks=1`) |
+| 4 | Divisive normalization | **Built today (B)**: -2.4 dB real at full and low contrast | Off |
+| 5 | Cone light adaptation | Measured before, not built (costs dB) | n/a |
+| 6 | ON and OFF cells; parasol class | Done before | ON/OFF on; parasol off |
+| 7 | Foveation | **Built today (A)**: cortical magnification, +7 dB within 3 deg, -2.5 dB overall | Off |
+| 8 | Sub-Poisson, correlated noise | Done before | Off |
+| 9 | Real optics | Done before | On |
+| 10 | Photon noise | Done before | Off (unlimited light) |
+| 11 | Complex cells, V2, V4 | **Not done**: script written, never run | n/a |
+| 12 | Real spectra | Done before | On |
+| 13 | Real mosaic | Done before | On |
+| 14 | Rods | Done before | Only with a light level |
+| new | Statistics (D) | **Done today** | n/a |
+| new | Validation: CSF, bits per spike (C) | **Done today** | n/a |
+
+Left: phase 11; folding today's results into `AGENTS.md` and the audit
+document; slides (E).
+
 ## Results so far
 
 D, 128 px, 8 pictures, real neurons = 100 ms, 5 seeds; 95% bootstrap CI
@@ -122,3 +154,22 @@ worst channel on 8 of 8 pictures for both, 7 to 8 dB below green and blue
 with real neurons, and holds 69% (mouse) and 71% (fly) of the squared error.
 Mouse and fly do not differ with real neurons (difference 0.09 dB, CI -0.22
 to 0.35).
+
+B, human, 128 px, three samples, seed 0 (contrast 0.2: `0.5 + 0.2 (picture - 0.5)`):
+
+| Contrast | Neurons | Default | Normalized | Change |
+|---|---|---|---|---|
+| 1.0 | real | 36.26 dB | 33.89 dB | -2.37 |
+| 1.0 | ideal | 42.14 dB | 41.49 dB | -0.65 |
+| 0.2 | real | 39.13 dB | 36.68 dB | -2.46 |
+| 0.2 | ideal | 55.60 dB | 55.70 dB | +0.10 |
+
+The roadmap's +2 to +4 dB at low contrast does not hold. Most normalized
+solves stop at the 1000-step limit.
+
+C, 128 px, real neurons: resolution (contrast transfer 10%) mouse 0.25 c/deg
+(behavioural 0.5, Prusky et al. 2000), fly 0.1 to 0.2 (sampling limit);
+human keeps 97 to 100% up to the picture's 1.07 c/deg. Absolute sensitivity
+10x (mouse) to 100x (human) above behaviour: the only noise is spiking and
+the observer is ideal. Bits about the picture, real neurons: human 38,700,
+mouse 870, fly 245; spike noise costs 23%, 66% and 27%.
