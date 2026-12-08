@@ -60,6 +60,17 @@ narrow-field calibration.
   same two files. Merge A before B and resolve by hand.
   Seven heavy jobs share six cores, so everything is slower than usual.
 
+- 2026-12-08, check 3 (12:25): the 7 suite errors in A were a clash between
+  pytest runs sharing one temp folder: the 9 tests re-run alone with a
+  private `--basetemp` all passed. Every agent now uses its own. C finished
+  mouse and fly contrast sensitivity and information per spike (see C log).
+- 2026-12-08, check 4 (13:12): B and D stalled again. The coordinator
+  committed B's uncommitted work as 94f41a1 (wip, suite not yet green). The
+  coordinator session then restarted, killing every background job and the
+  app servers. Progress kept on disk: A 8 of 12 runs at 128 px, D 19 of 32
+  human runs, C human CSF partial. All four resumed with deadlines (C and D
+  60 min, A 75, B 90) and a 3-minute limit on any single wait.
+
 ## Results so far
 
 D, 128 px, 8 pictures, real neurons = 100 ms, 5 seeds; 95% bootstrap CI
