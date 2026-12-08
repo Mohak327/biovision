@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from biovision.analysis import compare_species, sweep_density, sweep_lambda, sweep_window
-from biovision.core.metrics import psnr, radial_power_spectrum, ssim
+from biovision.core.metrics import channel_psnr, psnr, radial_power_spectrum, ssim
 from biovision.run import run
 
 SMALL = dict(size_px=32)
@@ -15,6 +15,15 @@ def test_metrics_on_known_images(rng):
     assert psnr(np.zeros((4, 4, 3)), np.full((4, 4, 3), 0.1)) == pytest.approx(20.0)
     frequency, power = radial_power_spectrum(image)
     assert frequency.shape == power.shape == (8,)
+
+
+def test_channel_psnr_scores_each_colour_channel_alone():
+    original = np.zeros((4, 4, 3))
+    wrong_red = original.copy()
+    wrong_red[..., 0] = 0.1  # red off by 0.1, green and blue exact
+    assert channel_psnr(original, wrong_red) == (pytest.approx(20.0), float("inf"), float("inf"))
+    off = np.full((4, 4, 3), 0.1)
+    assert channel_psnr(original, off) == pytest.approx((20.0, 20.0, 20.0))
 
 
 def test_run_returns_images_metrics_and_settings(sample):
