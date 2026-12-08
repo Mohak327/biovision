@@ -8,8 +8,8 @@ No model code and no default is changed: analysis code, a script and figures onl
 - [x] Read `AGENTS.md`, the swarm log, `run.py`, `scripts/benchmark.py`
 - [x] Tests first, then `grating`, `grating_contrast`, `dprime`, `contrast_threshold`,
       `information_bits` in `src/biovision/analysis.py` (`tests/test_validation.py`)
-- [ ] Contrast sensitivity: mouse and fly (full contrast sweep)
-- [ ] Contrast sensitivity: human (fewer runs)
+- [x] Contrast sensitivity: mouse and fly (full contrast sweep)
+- [ ] Contrast sensitivity: human (running: 4 frequencies, contrast 0.05, 4 seeds, 8 blanks; about 2 min a run)
 - [ ] Information per spike on the three samples, three species
 - [ ] Figures `results/presentation/C-*.png` and CSVs
 - [ ] Full suite passes
@@ -49,6 +49,45 @@ No model code and no default is changed: analysis code, a script and figures onl
 - Bits per spike = bits / all spikes in the 100 ms window
   (`spike_counts(result).sum()`); bits per neuron = bits / `metrics["neurons"]`.
 
+### A correction found in the first results: contrast transfer
+
+The ideal observer finds gratings that the reconstruction barely keeps. Past
+the mouse's receptor Nyquist limit (0.5 c/deg) the reconstruction keeps
+0.4% to 0.05% of the grating's contrast, yet d' still reaches 1 near 3-5%
+contrast, because the regularized solve shrinks the spike noise at that
+frequency as much as the signal. No picture would show such a grating. So the
+figure also gives the **contrast transfer** (mean reconstructed contrast /
+stimulus contrast), and the sensitivity curve is drawn only where the
+transfer is at least 1% (open circles under 10%). **Resolution** is where the
+transfer falls to 10% (log-interpolated). Past the fly's sampling limit the
+read-out is the same for every contrast (d' constant, transfer 1e-6 to
+1e-16): nothing gets through, and the fitted "threshold" there is meaningless.
+
 ## Results
 
-(filled in as they are measured)
+All at 128 px across 60 degrees, real neurons, 100 ms, `run()` defaults.
+
+### Contrast sensitivity, mouse and fly
+
+8 seeds per grating, 16 blank seeds, contrasts 0.02, 0.05, 0.1, 0.2
+(`results/presentation/C-csf.csv`, raw reads in `C-csf-<species>.csv`).
+
+| Species | c/deg | Threshold (d' = 1) | Sensitivity | Transfer | d' at 0.02 / 0.05 / 0.1 / 0.2 |
+|---|---|---|---|---|---|
+| mouse | 0.05 | 0.0082 | 122 | 0.87 | 3.7 / 9.0 / 10.8 / 24.3 |
+| mouse | 0.10 | 0.0057 | 176 | 0.72 | 5.9 / 12.8 / 22.1 / 31.8 |
+| mouse | 0.20 | 0.0090 | 112 | 0.39 | 3.8 / 8.0 / 14.6 / 19.9 |
+| mouse | 0.30 | 0.017 | 57 | 0.032 | 0.7 / 2.5 / 5.3 / 11.8 |
+| mouse | 0.50 | (0.033) | (30) | 0.0044 | 0.6 / 1.3 / 3.2 / 6.0 |
+| mouse | 0.70 | (0.046) | (22) | 0.0014 | 0.3 / 1.4 / 1.9 / 4.4 |
+| mouse | 0.90 | (0.038) | (26) | 0.0005 | 0.8 / 1.2 / 2.6 / 5.2 |
+| fly | 0.05 | 0.0058 | 172 | 0.90 | 4.6 / 10.9 / 16.7 / 34.1 |
+| fly | 0.10 | 0.012 | 87 | 0.49 | 1.4 / 4.7 / 8.8 / 17.2 |
+| fly | 0.20 and up | none | none | < 1e-3 | no change with contrast |
+
+Brackets: transfer under 1%, not drawn. d' grows roughly in proportion to
+contrast (ratio d'/c within a factor 2 across 10x of contrast with 8 seeds),
+which supports the proportional fit.
+
+Resolution (transfer 10%): mouse 0.25 c/deg, fly between 0.1 and 0.2 c/deg.
+
