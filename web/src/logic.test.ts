@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NdjsonParser, decodeFloat32, decodeUint8 } from "./api";
 import { linePath, niceTicks } from "./chart";
 import {
-  DEFAULT_SETTINGS, DENSITY_PRESETS, RECEPTOR_COLORS, SIZE_PRESETS, WINDOW_PRESETS, changedSettings, offeredOnly,
+  DEFAULT_SETTINGS, DENSITY_PRESETS, RECEPTOR_COLORS, SIZE_PRESETS, WINDOW_PRESETS, changedSettings, defaultsFor, offeredOnly,
   presetLabel, stageLabel,
 } from "./presets";
 
@@ -125,5 +125,11 @@ describe("changedSettings", () => {
   it("counts a setting changed and changed back as unchanged", () => {
     const back = { ...DEFAULT_SETTINGS, seed: DEFAULT_SETTINGS.seed };
     expect(changedSettings(back, DEFAULT_SETTINGS)).toEqual([]);
+  });
+});
+
+describe("defaultsFor", () => {
+  it("puts every setting back to its default and keeps the chosen eye", () => {
+    expect(defaultsFor("mouse")).toEqual({ ...DEFAULT_SETTINGS, species: "mouse" });
   });
 });

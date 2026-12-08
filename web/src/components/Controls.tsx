@@ -50,6 +50,8 @@ type Props = {
   onChange: (patch: Partial<Settings>) => void;
   pending: number; // how many settings differ from the ones the shown picture was run with
   onApply: () => void;
+  onReset: () => void; // every setting back to its default, waiting to be applied
+  atDefaults: boolean;
 };
 
 const NOISE_PRESETS: Preset[] = [
@@ -76,7 +78,7 @@ const OPTION_NAMES: Record<RunOption, string> = {
   foveated: "foveation", normalized: "normalization", opsin_gradient: "opsin gradient",
 };
 
-export function Controls({ settings, species, onChange, pending, onApply }: Props) {
+export function Controls({ settings, species, onChange, pending, onApply, onReset, atDefaults }: Props) {
   const lamId = useId();
   const seedId = useId();
   const manual = settings.lam !== null;
@@ -200,11 +202,11 @@ export function Controls({ settings, species, onChange, pending, onApply }: Prop
         </label>
       </details>
       <div className="apply-bar">
-        <p className="apply-note" aria-live="polite">
-          {pending === 0 ? "The picture shows these settings." : `${pending} ${pending === 1 ? "change" : "changes"} not applied yet.`}
-        </p>
-        <button type="submit" className="apply-button" disabled={pending === 0}>
-          Apply changes
+        <button type="button" className="reset-button" onClick={onReset} disabled={atDefaults}>
+          Reset to defaults
+        </button>
+        <button type="submit" className="apply-button" disabled={pending === 0} aria-live="polite">
+          {pending === 0 ? "Applied" : `Apply ${pending} ${pending === 1 ? "change" : "changes"}`}
         </button>
       </div>
     </form>

@@ -53,6 +53,11 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const RUN_OPTIONS: RunOption[] = ["foveated", "normalized", "opsin_gradient"];
 
+/** Every setting at its default, for the eye already chosen. */
+export function defaultsFor(species: string): Settings {
+  return { ...DEFAULT_SETTINGS, species };
+}
+
 /** The settings a draft has changed from the ones the shown picture was run with. */
 export function changedSettings(draft: Settings, applied: Settings): (keyof Settings)[] {
   return (Object.keys(draft) as (keyof Settings)[]).filter((key) => draft[key] !== applied[key]);

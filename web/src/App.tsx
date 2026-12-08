@@ -11,7 +11,7 @@ import { SignalPath, runEstimate, runStatus } from "./components/SignalPath";
 import { SpeciesPicker } from "./components/SpeciesPicker";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { TitleEye } from "./components/TitleEye";
-import { DEFAULT_SETTINGS, capitalised, changedSettings, offeredOnly } from "./presets";
+import { DEFAULT_SETTINGS, capitalised, changedSettings, defaultsFor, offeredOnly } from "./presets";
 import { useTheme } from "./theme";
 import { useRun } from "./useRun";
 
@@ -71,6 +71,9 @@ export function App() {
   // The panel changes only the draft: nothing is rebuilt until Apply.
   const edit = (patch: Partial<Settings>) => setDraft((previous) => withOptions({ ...previous, ...patch }));
   const apply = () => setSettings(draft);
+  // Reset changes the draft too: the picture is rebuilt only when it is applied.
+  const reset = () => setDraft(withOptions(defaultsFor(draft.species)));
+  const atDefaults = changedSettings(draft, defaultsFor(draft.species)).length === 0;
   // Choosing an eye runs at once, and takes any changes waiting in the panel with it.
   const chooseSpecies = (name: string) => {
     const next = withOptions({ ...draft, species: name });
@@ -171,7 +174,7 @@ export function App() {
             <Reading label="Receptors" value={metrics && Math.round(metrics.receptors).toLocaleString()} />
           </dl>
         </div>
-        <Controls settings={draft} species={current} onChange={edit} pending={pending.length} onApply={apply} />
+        <Controls settings={draft} species={current} onChange={edit} pending={pending.length} onApply={apply} onReset={reset} atDefaults={atDefaults} />
       </main>
 
       <section className="journey" aria-labelledby="journey-title">
