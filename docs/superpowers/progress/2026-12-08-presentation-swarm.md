@@ -1,4 +1,4 @@
-# Presentation swarm: progress log
+﻿# Presentation swarm: progress log
 
 Started 2026-12-08. Goal: a computational-biology presentation of the 128 px
 results, within 6 hours. Branch `presentation`; each workstream runs in its own
@@ -70,6 +70,12 @@ narrow-field calibration.
   app servers. Progress kept on disk: A 8 of 12 runs at 128 px, D 19 of 32
   human runs, C human CSF partial. All four resumed with deadlines (C and D
   60 min, A 75, B 90) and a 3-minute limit on any single wait.
+
+- 2026-12-08, check 5 (14:11): all four agents stopped on the account's
+  usage limit (around 13:20) and were resumed when it reset. On disk: D has
+  every human run (34 rows); A, B and C as at check 4, B with 2 more
+  uncommitted files. No jobs running, so the machine is idle and runs are
+  fast again. Report deadlines: D 14:40, A and C 14:55, B 15:10.
 
 ## Results so far
 
