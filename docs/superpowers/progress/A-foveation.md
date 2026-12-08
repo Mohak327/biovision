@@ -6,8 +6,8 @@ Branch: `worktree-agent-a23ee2571ce11a772`. Started 2026-12-08.
 
 - [x] Read AGENTS.md, the swarm log, the roadmap and phases 2, 2b and 13 of the audit
 - [x] Audit: what already grows with eccentricity, and what does not
-- [ ] Test first: cortical magnification of the spike budget
-- [ ] Build it behind a parameter (`EyeParams.cortex_e2_deg`)
+- [x] Test first: cortical magnification of the spike budget (`tests/test_foveation.py`, 6 tests, seen failing)
+- [x] Build it behind a parameter (`EyeParams.cortex_e2_deg`, 0 = off); commit 85f977d
 - [ ] Measure: human, 128 px, three samples, real and ideal, with and without
 - [ ] Figure: reconstruction error against eccentricity (`results/presentation/A-*.png`)
 - [ ] Full suite passes
@@ -50,3 +50,34 @@ how many spikes, each part of the field gets. That is what is built.
    firing range the slope from count to drive differs from cell to cell;
    `noise_variance` must weight each cell's variance by its own slope. Where
    every slope is the same it computes exactly what it did before.
+
+## What was built (commit 85f977d)
+
+- `stages/gabor.py`: `cortical_magnification(eccentricity, e2)`, cells per
+  square degree as `1 / (E + e2)^2`, scaled to a mean of 1 over the cells
+  given. `gabor_bank` stages now carry `cell_positions` (where each cell is
+  centred, in output order).
+- `species/eye.py`: `EyeParams.cortex_e2_deg` (default 0, off). When set, each
+  cortex cell's real-cell count (the swing and the spontaneous rate of its
+  ON/OFF pair) is `cells_per_neuron * cortical_magnification(E)`: the same
+  total, moved towards the centre. `metadata["cells_per_neuron"]` stays the mean.
+- `stages/nonlinearity.py`: `OnOffPair` and `LinearRectified` take one rate
+  per signal as well as one for all.
+- `core/decoder.py`: `noise_variance` scales each cell's variance by its own
+  slope; with one slope for all it computes exactly what it did.
+- Human value to use: `cortex_e2_deg = 0.75` (Horton & Hoyt 1991: M(E) =
+  17.3 / (E + 0.75) mm/deg). 2.0 (the cones' own e2) was also tried.
+- `scripts/foveation.py`: the measurement and the figure.
+
+## Measurements
+
+First look, astronaut only, 96 px, real neurons, seed 0:
+
+| cortex_e2_deg | PSNR real | SSIM real | lam |
+|---|---|---|---|
+| 0 (default) | 35.43 dB | 0.985 | 0.00021 |
+| 0.75 (Horton & Hoyt) | 33.46 dB | 0.974 | 0.00045 |
+| 2.0 (cones' e2) | 34.16 dB | 0.978 | 0.00036 |
+
+The mean noise of the drive doubles (lam with it): the periphery, most of
+the picture, loses more than the centre gains. So it stays off by default.
