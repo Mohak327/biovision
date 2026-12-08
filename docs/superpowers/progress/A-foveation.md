@@ -10,7 +10,7 @@ Branch: `worktree-agent-a23ee2571ce11a772`. Started 2026-12-08.
 - [x] Build it behind a parameter (`EyeParams.cortex_e2_deg`, 0 = off); commit 85f977d
 - [x] Measure: human, 128 px, three samples, real and ideal, with and without
 - [x] Figure: reconstruction error against eccentricity (`results/presentation/A-error-vs-eccentricity-128px.png`)
-- [ ] Full suite passes
+- [x] Full suite passes: 405 passed with default threads (private --basetemp)
 
 ## Audit (before any change)
 
