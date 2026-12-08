@@ -9,10 +9,13 @@ Branch `worktree-agent-a8bd68b8420879570`. Started 2026-12-08 11:45.
 - [x] Normalization stage with exact inverse, tests first (`tests/test_normalization.py`, 17 tests)
 - [x] Decoder noise estimate through the normalization
 - [x] `run(normalized=True)`, human parameters, off by default
-- [ ] Full suite green, commit (running)
-- [ ] Measure: human 128 px, three samples, real and ideal, full contrast and contrast 0.2
-- [ ] Slide figure `results/presentation/B-normalization.png`
-- [ ] Phase 11 (complex cells), if time allows
+- [x] Decoder fits the normalized signal weighted by the gains (revised design)
+- [ ] Full suite green, commit (wip saved as 94f41a1 by the coordinator after a restart)
+- [x] Measure: human 128 px, three samples, real and ideal, full contrast and contrast 0.2
+- [x] Slide figure `results/presentation/B-normalization.png`
+- [ ] Phase 11 (complex cells): skipped on the coordinator's order. An
+  untested analysis script, `scripts/complex_cells.py` (phase retrieval by
+  alternating projections, ideal neurons), is on the branch but was never run.
 
 ## Design
 
@@ -88,6 +91,56 @@ sets them. `normalize()` in `species/eye.py` inserts the stage; an eye without
 them is returned as it is (as `with_rods` does).
 
 ## Results
+
+### Final measurement: human, 128 px, 60 degrees, three samples, seed 0
+
+`python scripts/normalization.py --size 128` (kept decoder: weighted fit).
+Raw rows: `results/presentation/B-normalization-128.json`. Contrast 0.2 is
+`0.5 + 0.2 * (picture - 0.5)`. Spikes x = mean spikes, normalized / default.
+
+| Contrast | Neurons | Default | Normalized | Change | Spikes x |
+|---|---|---|---|---|---|
+| 1.0 | real, 100 ms | 36.26 dB | 33.89 dB | -2.37 | 0.90 |
+| 1.0 | ideal | 42.14 dB | 41.49 dB | -0.65 | 0.90 |
+| 0.2 | real, 100 ms | 39.13 dB | 36.68 dB | -2.46 | 1.16 |
+| 0.2 | ideal | 55.60 dB | 55.70 dB | +0.10 | 1.16 |
+
+Per sample, real neurons, default to normalized: astronaut 34.79 to 32.32
+(full) and 38.95 to 36.45 (0.2); cat 37.72 to 35.73 and 39.26 to 36.82;
+coffee 36.26 to 33.62 and 39.18 to 36.76. SSIM moves by under 0.01 in every
+case. The default rows reproduce AGENTS.md (36.26 and 42.14 dB).
+
+The roadmap's estimate (+2 to +4 dB on low-contrast pictures) is not borne
+out: normalization costs about 2.4 dB with real neurons at both contrasts.
+Reasons, as measured:
+- The gain rises little where it matters for the spike budget: at contrast
+  0.2 the code has only 16% more spikes. The mean-level cells (not
+  normalized) and the spontaneous firing carry much of the count, and the
+  contrast cells' pool keeps part of the mean level (the retina passes some
+  of a uniform grey: at 32 px a grey picture drives contrast cells at 27% of
+  the astronaut's mean |x|).
+- Normalization moves spikes from strong signals to weak ones. Poisson noise
+  of a strong cell then weighs more in the drive; the weighted fit recovers
+  part of it (1.7 of 4.2 dB on the astronaut), not all.
+- Most normalized solves stop at the 1000-step limit (the weighted operator
+  is less well preconditioned by `uncoupling`), which explains part of the
+  0.65 dB loss with ideal neurons at full contrast; at contrast 0.2 the ideal
+  result is unchanged (+0.10).
+- Run time per normalized run is about 1.5 to 2 times the default (the
+  inverse's own CG and the longer solve); times measured on a shared machine.
+
+Not measured for lack of time: other semi-saturation values (0.3 is an
+estimate), normalizing the mean-level cells too, a better preconditioner.
+
+Figure: `results/presentation/B-normalization.png` (astronaut, contrast 0.2,
+real neurons: seen, rebuilt without (39.0 dB) and with normalization
+(36.5 dB); bottom row the same at 5x contrast to view).
+
+Test status: full suite green with this branch (one test pinned to 1e-9,
+`test_opponency.py::test_baselines_for_mouse_and_fly_are_unchanged`, moves
+by 4e-5 dB for the mouse with ideal neurons when BLAS runs on 2 threads; it
+passes with the default threads, on this branch and without its changes
+involved: the mouse never meets the normalization code path).
 
 ### Development measurements (one sample, seed 0)
 
