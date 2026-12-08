@@ -8,8 +8,8 @@ Branch: `worktree-agent-a23ee2571ce11a772`. Started 2026-12-08.
 - [x] Audit: what already grows with eccentricity, and what does not
 - [x] Test first: cortical magnification of the spike budget (`tests/test_foveation.py`, 6 tests, seen failing)
 - [x] Build it behind a parameter (`EyeParams.cortex_e2_deg`, 0 = off); commit 85f977d
-- [ ] Measure: human, 128 px, three samples, real and ideal, with and without
-- [ ] Figure: reconstruction error against eccentricity (`results/presentation/A-*.png`)
+- [x] Measure: human, 128 px, three samples, real and ideal, with and without
+- [x] Figure: reconstruction error against eccentricity (`results/presentation/A-error-vs-eccentricity-128px.png`)
 - [ ] Full suite passes
 
 ## Audit (before any change)
@@ -81,3 +81,49 @@ First look, astronaut only, 96 px, real neurons, seed 0:
 
 The mean noise of the drive doubles (lam with it): the periphery, most of
 the picture, loses more than the centre gains. So it stays off by default.
+
+### 128 px, three samples, seed 0 (`scripts/foveation.py --size 128`)
+
+Human eye, 60 degrees, real neurons 100 ms and ideal neurons. Raw numbers,
+with the error in 3 degree rings, are in `results/presentation/A-foveation.json`.
+
+| Config | Neurons | astronaut | cat | coffee | Mean PSNR | Mean SSIM |
+|---|---|---|---|---|---|---|
+| Spikes shared evenly (default) | real | 34.79 | 37.72 | 36.26 | 36.26 dB | 0.971 |
+| Spikes shared evenly (default) | ideal | 38.25 | 47.23 | 40.94 | 42.14 dB | 0.996 |
+| Cortical magnification, e2 0.75 | real | 32.72 | 34.72 | 33.95 | 33.80 dB | 0.949 |
+| Cortical magnification, e2 0.75 | ideal | 38.25 | 47.23 | 40.94 | 42.14 dB | 0.996 |
+
+The default rows reproduce AGENTS.md (36.26 and 42.14 dB), so the default eye
+is unchanged. Magnification costs 2.46 dB with real neurons (over the 0.5 dB
+rule: it stays off) and nothing with ideal neurons, as it only moves noise.
+
+Where the loss is (figure, mean over the samples, local PSNR in 3 degree
+rings): within 3 degrees of the centre of gaze magnification gains about
+7 dB (44.5 against 37.3); the curves cross near 14 degrees; beyond that it
+loses 2 to 5 dB. The fall of every curve past 30 degrees is in the picture's
+corners and is there with or without magnification (not investigated).
+
+Why the mean falls: the centre is a small share of the picture, and the
+decoder is an unweighted least-squares solve with one regularization set from
+the mean noise. The noisy periphery raises that mean (lam doubles) and so
+over-smooths the centre too. A decoder that weights each cell by its own noise
+would do better; that changes the decoder and was not tried.
+
+## Test suite
+
+Full suite (`--basetemp` private, see below): 404 passed, 1 failed with
+OMP/OPENBLAS/MKL threads set to 2. The failure is
+`test_opponency.py::test_baselines_for_mouse_and_fly_are_unchanged`: mouse
+ideal 14.755412 against 14.755448 pinned (abs tol 1e-9). It passes with
+default threads and fails with 2 threads on the same code, so the pinned
+value depends on BLAS thread count (summation order), not on this change.
+Earlier errors in `test_cli.py` and `test_looks.py` were a shared temp folder
+between agents (coordinator re-ran them: pass).
+
+## Left to do
+
+- A decoder weighted by each cell's noise, so magnification can show its gain
+  in the centre without the cost in the mean (changes the decoder).
+- Receptive-field growth with eccentricity, if narrower fields or larger
+  pictures are ever presented (the audit says it is a no-op at 128 px / 60 deg).
