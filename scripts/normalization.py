@@ -50,11 +50,11 @@ def main() -> None:
                            "lam": result.settings.lam, "seconds": result.runtime_s}
                     rows.append(row)
                     print(json.dumps(row), flush=True)
+                    (out / f"B-normalization-{args.size}.json").write_text(
+                        json.dumps(rows, indent=1))
                     if name == args.samples[0] and contrast == LOW_CONTRAST and noise:
                         shown[normalized] = (result.original, result.reconstructed,
                                              result.metrics["psnr_db"])
-    (out / f"B-normalization-{args.size}.json").write_text(json.dumps(rows, indent=1))
-
     print(f"\nhuman, {args.size} px, mean of {len(args.samples)} samples")
     print(f"{'contrast':>9}{'neurons':>8}{'default':>10}{'normalized':>12}{'change':>9}"
           f"{'spikes x':>10}")
