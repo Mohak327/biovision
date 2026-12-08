@@ -48,6 +48,18 @@ narrow-field calibration.
   - D: `channel_psnr` and `scripts/statistics.py` committed. Mouse and fly
     done over 8 pictures x 5 seeds; human 1 of 8 pictures.
 
+- 2026-12-08, check 2: A handed back an interim report (c3e6a97, own tests
+  pass; `scripts/foveation.py`). 128 px runs and the full suite were still
+  running in the background. First result, astronaut, 96 px, real neurons,
+  seed 0: default 35.43 dB; `cortex_e2_deg` 0.75 (Horton & Hoyt) 33.46 dB;
+  2.0, 34.16 dB. Magnification costs about 2 dB because the periphery, most
+  of the picture, loses more than the centre gains; with ideal neurons the
+  picture is unchanged. Off by default (over the 0.5 dB rule).
+  **Merge risk:** A changed `core/decoder.py` (`noise_variance`, a slope per
+  cell) and `stages/nonlinearity.py` (a rate per signal); B is changing the
+  same two files. Merge A before B and resolve by hand.
+  Seven heavy jobs share six cores, so everything is slower than usual.
+
 ## Results so far
 
 D, 128 px, 8 pictures, real neurons = 100 ms, 5 seeds; 95% bootstrap CI
